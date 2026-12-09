@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camiones/registro_viaje/v2",
+  "title": "Entrada del servicio RegistrarSalida del backend — datos YA normalizados (WhatsApp o panel)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["fundo", "destino", "conductor", "licencia", "marca", "placa", "placa_display", "fecha_salida", "ganchos", "cobertores", "lotes", "interpretado_por"],
+  "properties": {
+    "fundo":        { "type": "string", "description": "Texto informado; el backend lo resuelve por código o alias" },
+    "destino":      { "type": "string" },
+    "conductor":    { "type": "string" },
+    "licencia":     { "type": ["string", "null"] },
+    "marca":        { "type": ["string", "null"] },
+    "placa":        { "type": "string", "pattern": "^[A-Z0-9]{5,7}$", "description": "Normalizada sin guiones" },
+    "placa_display": { "type": "string" },
+    "fecha_salida": { "type": "string", "format": "date-time", "description": "ISO 8601 con zona -05:00" },
+    "ganchos":      { "type": "integer", "minimum": 0 },
+    "cobertores":   { "type": "integer", "minimum": 0 },
+    "lotes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["orden", "lote", "variedad", "jabas", "parihuelas"],
+        "properties": {
+          "orden":      { "type": "integer", "minimum": 1 },
+          "lote":       { "type": "string" },
+          "variedad":   { "type": "string", "description": "Ya con herencia aplicada" },
+          "jabas":      { "type": "integer", "minimum": 0 },
+          "parihuelas": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "interpretado_por": { "type": "string", "enum": ["parser", "ia", "panel"] }
+  }
+}

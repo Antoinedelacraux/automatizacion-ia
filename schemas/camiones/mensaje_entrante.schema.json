@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camiones/mensaje_entrante/v2",
+  "title": "Mensaje entrante normalizado (n8n → POST /interno/mensajes), independiente del proveedor",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["canal", "instancia", "provider_message_id", "remitente", "tipo", "texto", "media", "enviado_en", "payload_crudo"],
+  "properties": {
+    "canal":               { "type": "string", "enum": ["whatsapp", "telegram"] },
+    "instancia":           { "type": "string" },
+    "provider_message_id": { "type": "string" },
+    "remitente": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tipo", "id", "alt_id"],
+      "properties": {
+        "tipo":   { "type": "string", "enum": ["phone", "lid", "chat_id"] },
+        "id":     { "type": "string" },
+        "alt_id": { "type": ["string", "null"] }
+      }
+    },
+    "tipo":  { "type": "string", "enum": ["texto", "imagen", "edicion", "otro"] },
+    "texto": { "type": ["string", "null"], "maxLength": 4000, "description": "Texto o leyenda de la imagen" },
+    "media": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["mime", "bytes"],
+      "properties": {
+        "mime":  { "type": "string" },
+        "bytes": { "type": ["integer", "null"] }
+      }
+    },
+    "enviado_en":    { "type": "string", "format": "date-time" },
+    "payload_crudo": { "type": "object", "description": "Evento original de Evolution (se purga a los 90 días)" }
+  }
+}

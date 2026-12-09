@@ -1,31 +1,50 @@
-# Plan de implementación por fases
+# Plan de implementación por fases (v2)
 
-Cada fase termina con entregables verificables y requiere **aprobación explícita** para pasar a la siguiente.
+Cada fase termina con sus criterios de aceptación cumplidos, la documentación actualizada, la revisión del agente
+`qa-seguridad`, un commit y **tu aprobación explícita** antes de empezar la siguiente. Hasta la fase 3.8 todo usa
+datos ficticios, `AI_MODE=mock` y `WHATSAPP_MODE=dry_run`: **costo USD 0 y ningún mensaje real**.
 
-| Fase | Objetivo | Entregables | Costo | Requiere autorización |
+## Resumen
+| Fase | Estado | Objetivo |
+|---|---|---|
+| 1. Diagnóstico y base | ✅ | Inspección, estructura, reglas, arquitectura inicial |
+| 2. Infraestructura local | ✅ | Docker en WSL2, PostgreSQL, n8n, MCP, Git |
+| **3. Control de camiones** | ✅ 3.0 aprobada (2026-12-09); 3.1 pendiente de autorización | Sistema integral: registro, operaciones en lenguaje natural, llegadas, seguimiento, panel |
+| 4. Producción y hosting | Pendiente | Hosting definitivo, respaldos, exposición segura, monitoreo externo (D-12) |
+
+## Fase 3 — subfases
+| Fase | Objetivo | Entregables | Aceptación (ver [plan-pruebas.md](plan-pruebas.md)) | Requiere autorización |
 |---|---|---|---|---|
-| **1. Diagnóstico y base** ✅ | Inspección, estructura, reglas, arquitectura | CLAUDE.md, agentes, skills, docs, borradores SQL/compose | $0 | — |
-| **2. Infraestructura local** | Docker + Postgres + n8n + MCP | Contenedores en 127.0.0.1, migración 001 aplicada, MCP conectado, workflow "hola mundo" | $0 (local) | Instalar Docker/WSL (admin, reinicio) |
-| **3. Requerimientos y núcleo IA** | Definir el primer flujo real; sub-workflows core | Doc de requerimientos, prompt v1, schema, fixtures, sub-workflows ingesta/IA/validación/registro | Tokens de prueba (centavos, acotado) | API key de Claude y presupuesto de pruebas |
-| **4. Distribución y robustez** | Outbox, deduplicación, reintentos, errores | Worker outbox en dry_run, Error Workflow, pruebas de idempotencia | $0 | — |
-| **5. WhatsApp** | Evolution API en sandbox | Instancia conectada a un número de prueba; envío a 1 número propio | $0 (número propio) | Número a usar y primer envío real |
-| **6. Observabilidad** | Panel y alertas | Consultas/vistas de métricas (tokens, costos, fallos), alerta de errores | $0 | — |
-| **7. Producción** | Hosting definitivo y hardening | Decisión PC vs VPS, backups, HTTPS, monitoreo | Según hosting | Contratación |
+| **3.0** | Aprobar la arquitectura v2 | Respuestas a [decisiones-pendientes.md](decisiones-pendientes.md) | Documentación aprobada | — |
+| **3.1** | Base de datos | Migración 002 en `db/migrations/`; usuarios `app` y `bi_reader`; fixtures ficticios; pruebas SQL de integridad | CA-B01–B06 | **Sí**: aplicar la migración en la BD del proyecto |
+| **3.2** | Backend base | Contenedor `app` (Laravel + Filament, puerto 127.0.0.1:8090); acceso al panel; API interna con token; servicios de identidad y permisos, parámetros, motor de plantillas y cola; pruebas automatizadas | CA-K01–K08 | **Sí**: nuevo contenedor y descarga de dependencias de Composer |
+| **3.3** | Registro de salida de punta a punta (simulado) | Parser y registro en el backend; `ap__wa_entrada`, `ap__ia_interpretar` (mock), `ap__cola_despachar` (dry_run), `ap__error_handler`; webhook probado con payloads ficticios de Evolution | CA-S01–S12 | — |
+| **3.4** | Panel I: administración | Personas, números, roles, permisos, suscripciones, catálogos (fundos, destinos, rutas, variedades, vehículos, conductores), parámetros | CA-P01–P10 | — |
+| **3.5** | Panel II: plantillas | Editor con validación, vista previa, versiones y restauración, envío de prueba (simulado) | CA-T01–T08 | — |
+| **3.6** | Operaciones en lenguaje natural | Catálogo de intenciones, prompt v1 y schema v2, ejecutor de operaciones, resolución de referencias, conversaciones, confirmación, cancelación, correcciones desde el panel; set de evaluación con respuestas simuladas | CA-N01–N18 | — |
+| **3.7** | Llegadas y seguimiento | Evidencias, asociación al viaje, `ap__medio_descargar`, tarea de seguimiento, recordatorios, alertas, cierre automático, regularización en el panel | CA-L01–L10, CA-G01–G09 | — |
+| **3.8** | Monitor y reportes | Monitor de viajes, evidencias, mensajería, IA y sistema; consolidado diario; vistas `reporting` y usuario `bi_reader` | CA-M01–M07 | — |
+| **3.9** | IA real acotada | Credencial de Anthropic en n8n; evaluación ≈ 150 llamadas con Haiku (≈ USD 0,07); informe; decisión de modelo | CA-I01–I05 | **Sí**: clave, presupuesto y ejecución |
+| **3.10** | Evolution API real | Contenedor (versión fijada), instancia, vinculación del número de prueba, recepción de texto e imagen, verificación de LID | CA-W01–W05 | **Sí**: número a vincular |
+| **3.11** | Envío controlado | `WHATSAPP_MODE=allowlist`: envíos reales solo a personas de prueba | CA-W06–W08 | **Sí**: primer envío real |
+| **3.12** | Piloto | Panel expuesto según D-10; respaldos verificados; 1 fundo, 1 registrador, 2 conductores, 2 destinatarios internos durante 2 semanas; ajustes; luego `live` | CA-X01–X05 | **Sí**: pasar a producción |
 
-## Detalle Fase 2 (siguiente)
-1. ✅ (2026-12-09) Docker Engine 29.10.1 + Compose 5.8.1 en WSL2 Ubuntu 24.04 (D:). Ver ADR-001.
-2. Mover el proyecto a su carpeta definitiva y `git init`.
-3. Crear `.env` desde `.env.example` (secretos generados localmente).
-4. ✅ (2026-12-09) `docker compose up -d postgres n8n` con n8n 3.5.5 y PostgreSQL 16.16. Esquema `core` (6 tablas)
-   y esquema `n8n` (200 tablas) creados; n8n responde en http://localhost:5678 desde Windows.
-   ✅ WSL se mantiene activo (`.wslconfig` + tarea `WSL-Ubuntu-KeepAlive`); verificado. Ver ADR-001.
-5. ✅ Owner creado, Instance-level MCP activo, token en `N8N_MCP_TOKEN`, `.mcp.json` configurado y conexión verificada.
-6. ✅ Prueba de humo: `ap__hola_mundo` inactivo, ejecución de prueba `success`. El registro en `core.executions`
-   se pasa a la Fase 3, porque requiere credencial de PostgreSQL en n8n.
-7. Pendiente: abrir una sesión nueva de Claude Code para que cargue `.mcp.json`; mover el proyecto a su carpeta
-   definitiva y `git init`.
+## Dependencias y orden
+```
+3.0 → 3.1 → 3.2 → 3.3 ─┬→ 3.4 → 3.5 ─┐
+                       └→ 3.6 ────────┼→ 3.7 → 3.8 ─┐
+                                      │              ├→ 3.11 → 3.12
+3.9 (después de 3.6) ─────────────────┘   3.10 (después de 3.3) ┘
+```
+- 3.4 y 3.6 pueden avanzar en paralelo tras 3.3; 3.7 necesita conductores (3.4) y el ejecutor (3.6).
+- 3.9 y 3.10 son independientes entre sí y requieren tu autorización.
 
-## Criterios de "listo" por fase
-- Revisión del agente `qa-seguridad` sin hallazgos críticos.
-- Documentación actualizada y decisiones registradas en `docs/adr/`.
-- Sin secretos en Git; sin envíos reales; sin costos no aprobados.
+## Criterios de "listo" de cualquier fase
+- Pruebas de la fase en verde y criterios de aceptación cumplidos.
+- Revisión `qa-seguridad` sin hallazgos críticos; sin secretos en Git; sin envíos reales ni costos no aprobados.
+- Documentación y [estado-actual.md](estado-actual.md) actualizados; decisiones nuevas como ADR.
+
+## Historial de las fases 1 y 2
+- Docker Engine 29.10.1 + Compose 5.8.1 en WSL2 Ubuntu 24.04 (D:), WSL siempre activo ([ADR-001](adr/001-docker-engine-en-wsl2.md)).
+- PostgreSQL 16.16 y n8n 3.5.5 en `127.0.0.1`; esquemas `core` (migración 001) y `n8n`.
+- MCP de n8n activo; `ap__hola_mundo` probado. Proyecto en `Documents\Projects\automatizacion-ia` con Git.

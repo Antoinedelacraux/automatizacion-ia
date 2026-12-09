@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "camiones/ia_interpretacion/v2",
+  "title": "Interpretación de un mensaje (contrato común del parser y de la IA)",
+  "description": "Textos TAL COMO aparecen en el mensaje. Un dato ausente es null y figura en 'faltantes'. La IA devuelve operaciones, nunca resultados calculados. Las intenciones confirmacion y seleccion_opcion las resuelve solo el parser y no usan este contrato. La coherencia op/campo (p. ej. jabas solo en operaciones de lote) la valida el backend.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intencion", "referencia_viaje", "salida", "operaciones", "faltantes", "ambiguedades"],
+  "properties": {
+    "intencion": {
+      "type": "string",
+      "enum": ["registro_salida", "correccion_viaje", "cancelar_viaje", "respuesta", "irrelevante", "desconocida"]
+    },
+    "referencia_viaje": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["tipo", "valor"],
+      "properties": {
+        "tipo":  { "type": "string", "enum": ["codigo", "placa", "contexto"] },
+        "valor": { "type": ["string", "null"] }
+      }
+    },
+    "salida": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["fundo", "destino", "conductor", "licencia", "marca", "placa", "fecha", "hora", "ganchos", "cobertores", "lotes"],
+      "properties": {
+        "fundo":      { "type": ["string", "null"] },
+        "destino":    { "type": ["string", "null"] },
+        "conductor":  { "type": ["string", "null"] },
+        "licencia":   { "type": ["string", "null"] },
+        "marca":      { "type": ["string", "null"] },
+        "placa":      { "type": ["string", "null"] },
+        "fecha":      { "type": ["string", "null"] },
+        "hora":       { "type": ["string", "null"] },
+        "ganchos":    { "type": ["integer", "null"], "minimum": 0 },
+        "cobertores": { "type": ["integer", "null"], "minimum": 0 },
+        "lotes": { "type": "array", "items": { "$ref": "#/$defs/lote" } }
+      }
+    },
+    "operaciones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["op", "campo", "lote", "valor_anterior", "valor_nuevo", "delta", "lote_nuevo", "motivo"],
+        "properties": {
+          "op": {
+            "type": "string",
+            "enum": ["fijar_campo", "fijar_campo_lote", "ajustar_cantidad_lote", "agregar_lote", "eliminar_lote", "cancelar_viaje"]
+          },
+          "campo": {
+            "type": ["string", "null"],
+            "enum": ["placa", "conductor", "licencia", "marca", "fundo", "destino", "fecha_salida", "hora_salida",
+                     "ganchos", "cobertores", "lote", "variedad", "jabas", "parihuelas", null]
+          },
+          "lote":           { "type": ["string", "null"], "description": "Código del lote afectado" },
+          "valor_anterior": { "type": ["string", "null"], "description": "Solo si el usuario lo menciona" },
+          "valor_nuevo":    { "type": ["string", "null"] },
+          "delta":          { "type": ["integer", "null"], "description": "Para ajustar_cantidad_lote: +20, -2" },
+          "lote_nuevo":     { "anyOf": [ { "$ref": "#/$defs/lote" }, { "type": "null" } ] },
+          "motivo":         { "type": ["string", "null"] }
+        }
+      }
+    },
+    "faltantes": { "type": "array", "items": { "type": "string" } },
+    "ambiguedades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["campo", "detalle"],
+        "properties": {
+          "campo":   { "type": "string" },
+          "detalle": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "lote": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lote", "variedad", "jabas", "parihuelas"],
+      "properties": {
+        "lote":       { "type": ["string", "null"] },
+        "variedad":   { "type": ["string", "null"] },
+        "jabas":      { "type": ["integer", "null"], "minimum": 0 },
+        "parihuelas": { "type": ["integer", "null"], "minimum": 0 }
+      }
+    }
+  }
+}
