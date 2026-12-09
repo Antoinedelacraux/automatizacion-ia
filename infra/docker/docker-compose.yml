@@ -53,6 +53,50 @@ services:
     volumes:
       - n8n_data:/home/node/.n8n
 
+  # --- Fase 3.2: backend API + panel (Laravel + Filament, ADR-007) ---
+  # Iniciar solo este servicio:  docker compose ... up -d --no-deps app
+  # Requiere en .env: APP_KEY, APP_DB_PASSWORD, INTERNAL_API_TOKEN (scripts/generar-secretos-app.sh).
+  app:
+    build: ./app
+    image: automation-platform-app:dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_NAME: "Control de camiones"
+      APP_ENV: ${APP_ENV:-production}
+      APP_DEBUG: ${APP_DEBUG:-false}
+      APP_KEY: ${APP_KEY:-}
+      APP_URL: ${APP_URL:-http://127.0.0.1:8090}
+      DB_CONNECTION: pgsql
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_DATABASE: ${POSTGRES_DB}
+      DB_USERNAME: app                                 # rol de mínimo privilegio (migraciones 002 y 003)
+      DB_PASSWORD: ${APP_DB_PASSWORD:-}
+      DB_SEARCH_PATH: panel                            # tablas propias de Laravel en el esquema panel
+      SESSION_DRIVER: database
+      SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-false}
+      CACHE_STORE: database
+      QUEUE_CONNECTION: sync                           # sin cola de Laravel: n8n programa las tareas
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: ${APP_LOG_LEVEL:-info}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-}               # vacío = la API interna rechaza todo
+      WHATSAPP_MODE: ${WHATSAPP_MODE:-dry_run}
+      AI_MODE: ${AI_MODE:-mock}
+      MEDIA_ROOT: /var/www/media
+      TZ: ${TZ}
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-8090}:80"         # solo el panel; la API interna (:8080) no se publica
+    volumes:
+      # Código en solo lectura; Apache (www-data) solo escribe en storage/ y bootstrap/cache/.
+      - ../../backend:/var/www/html:ro
+      - ../../backend/storage:/var/www/html/storage
+      - ../../backend/bootstrap/cache:/var/www/html/bootstrap/cache
+      - app_vendor:/var/www/html/vendor:ro            # dependencias de Composer fuera de /mnt/c (scripts/app.sh)
+      - media:/var/www/media
+
   # --- Fase 4: solo si se requiere cola/rate limit distribuido ---
   redis:
     image: redis:7-alpine
@@ -73,3 +117,5 @@ services:
 volumes:
   pg_data:
   n8n_data:
+  app_vendor:     # vendor/ de Composer del backend
+  media:          # fotos de evidencia (fase 3.7); solo lo monta `app`

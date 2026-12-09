@@ -9,7 +9,7 @@ datos ficticios, `AI_MODE=mock` y `WHATSAPP_MODE=dry_run`: **costo USD 0 y ning�
 |---|---|---|
 | 1. Diagnóstico y base | ✅ | Inspección, estructura, reglas, arquitectura inicial |
 | 2. Infraestructura local | ✅ | Docker en WSL2, PostgreSQL, n8n, MCP, Git |
-| **3. Control de camiones** | ✅ 3.0 y 3.1 completas (2026-12-09); 3.2 pendiente de autorización | Sistema integral: registro, operaciones en lenguaje natural, llegadas, seguimiento, panel |
+| **3. Control de camiones** | ✅ 3.0, 3.1 y 3.2 completas (2026-12-09); 3.3 pendiente de autorización | Sistema integral: registro, operaciones en lenguaje natural, llegadas, seguimiento, panel |
 | 4. Producción y hosting | Pendiente | Hosting definitivo, respaldos, exposición segura, monitoreo externo (D-12) |
 
 ## Fase 3 — subfases
@@ -17,7 +17,7 @@ datos ficticios, `AI_MODE=mock` y `WHATSAPP_MODE=dry_run`: **costo USD 0 y ning�
 |---|---|---|---|---|
 | **3.0** | Aprobar la arquitectura v2 | Respuestas a [decisiones-pendientes.md](decisiones-pendientes.md) | Documentación aprobada | — |
 | **3.1** ✅ | Base de datos | Migraciones 002 y 003 en `db/migrations/`; usuarios `app` y `bi_reader`; fixtures ficticios; pruebas SQL de integridad | CA-B01–B06 | Autorizada y aplicada el 2026-12-09 |
-| **3.2** | Backend base | Contenedor `app` (Laravel + Filament, puerto 127.0.0.1:8090); acceso al panel; API interna con token; servicios de identidad y permisos, parámetros, motor de plantillas y cola; pruebas automatizadas | CA-K01–K08 | **Sí**: nuevo contenedor y descarga de dependencias de Composer |
+| **3.2** ✅ | Backend base | Contenedor `app` (Laravel + Filament, puerto 127.0.0.1:8090); acceso al panel; API interna con token; servicios de identidad y permisos, parámetros, motor de plantillas y cola; pruebas automatizadas | CA-K01–K08 | **Sí**: nuevo contenedor y descarga de dependencias de Composer |
 | **3.3** | Registro de salida de punta a punta (simulado) | Parser y registro en el backend; `ap__wa_entrada`, `ap__ia_interpretar` (mock), `ap__cola_despachar` (dry_run), `ap__error_handler`; webhook probado con payloads ficticios de Evolution | CA-S01–S12 | — |
 | **3.4** | Panel I: administración | Personas, números, roles, permisos, suscripciones, catálogos (fundos, destinos, rutas, variedades, vehículos, conductores), parámetros | CA-P01–P10 | — |
 | **3.5** | Panel II: plantillas | Editor con validación, vista previa, versiones y restauración, envío de prueba (simulado) | CA-T01–T08 | — |

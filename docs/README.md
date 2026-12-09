@@ -11,6 +11,7 @@
 | Arquitectura general | [arquitectura.md](arquitectura.md) |
 | Modelo de datos · migración | [modelo-datos.md](modelo-datos.md) · [db/migrations/002_control_camiones.sql](../db/migrations/002_control_camiones.sql) (diseño revisado: [sql/002_control_camiones.propuesta.sql](sql/002_control_camiones.propuesta.sql)) |
 | Operación de la BD: probar, aplicar, activar usuarios | [base-datos-operacion.md](base-datos-operacion.md) |
+| Operación del backend y el panel: puesta en marcha, pruebas, API interna | [backend-operacion.md](backend-operacion.md) |
 | Reglas de negocio | [reglas-negocio.md](reglas-negocio.md) |
 | Catálogo de intenciones de IA | [ia/intenciones.md](ia/intenciones.md) |
 | Modelo de IA, tokens y costos | [ia/modelo-costos.md](ia/modelo-costos.md) |
@@ -37,3 +38,4 @@
 | 010 | [Plan de operaciones de la IA](adr/010-plan-de-operaciones-ia.md) | Propuesta |
 | 011 | [Estados y seguimiento](adr/011-estados-y-seguimiento.md) | Propuesta |
 | 012 | [Parámetros con alcance](adr/012-parametros-con-alcance.md) | Propuesta |
+| 013 | [Entorno del backend](adr/013-entorno-del-backend.md) | Aceptada |

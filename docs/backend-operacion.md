@@ -1,0 +1,59 @@
+# Operación del backend y el panel (fase 3.2)
+
+Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
+Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
+
+## 1. Puesta en marcha (la haces tú, una sola vez)
+Claude no puede leer ni escribir `.env`. Desde WSL, en la raíz del proyecto:
+
+```sh
+sh scripts/generar-secretos-app.sh      # agrega a .env lo que falte: APP_KEY, APP_DB_PASSWORD, BI_READER_PASSWORD, INTERNAL_API_TOKEN (no los muestra)
+sh scripts/db-activar-usuarios.sh       # habilita el inicio de sesión de los roles app y bi_reader con esas contraseñas
+sh scripts/app.sh composer install      # dependencias en el volumen app_vendor (si aún no están)
+docker compose --env-file .env -f infra/docker/docker-compose.yml up -d --no-deps app
+docker compose --env-file .env -f infra/docker/docker-compose.yml exec app php artisan migrate --force
+docker compose --env-file .env -f infra/docker/docker-compose.yml exec app php artisan panel:crear-usuario
+```
+
+La migración SQL `004_panel_referencias.sql` (permiso `REFERENCES` sobre `iam.personas`) debe estar aplicada antes de
+`php artisan migrate`; en la BD del proyecto ya lo está (2026-12-09).
+
+El contenedor monta el código en solo lectura; Apache escribe únicamente en `storage/` y `bootstrap/cache/`.
+`scripts/app.sh` crea el volumen `automation-platform_app_vendor` antes que Compose, así que Compose avisará de que
+el volumen ya existía: es esperado.
+
+`panel:crear-usuario` pide el nombre, el correo y la contraseña de forma oculta (mínimo 12 caracteres). Si no hay
+ningún administrador, ofrece el rol ADMIN. La creación queda auditada.
+
+Agrega a `.env.example` (a mano; Claude no puede editarlo) las claves `APP_KEY=`, `INTERNAL_API_TOKEN=` y, si
+quieres cambiar el puerto del panel, `APP_HOST_PORT=8090`.
+
+## 2. Comandos de desarrollo
+| Acción | Comando (WSL, raíz del proyecto) |
+|---|---|
+| Composer / artisan en un contenedor efímero | `sh scripts/app.sh composer ...` · `sh scripts/app.sh php artisan ...` |
+| Pruebas automatizadas (PostgreSQL desechable) | `sh scripts/backend-pruebas.sh` |
+| Prueba de humo de Apache (panel vs. API interna) | `sh scripts/app-humo.sh` |
+
+Ninguno toca la BD del proyecto ni los contenedores en marcha.
+
+## 3. Servicios del dominio (`backend/app/Dominio`)
+| Servicio | Responsabilidad | Pruebas |
+|---|---|---|
+| `Permisos\EvaluadorPermisos` | Denegar explícito > permitir explícito > rol; alcance por fundo; persona activa y rol vigente | CA-K02 |
+| `Parametros\ServicioParametros` | Resolución ruta → destino → fundo → global → defecto; validación de tipo, rango y alcance; auditoría | CA-K08 |
+| `Plantillas\MotorPlantillas` / `ServicioPlantillas` | Mustache sin escape HTML; validación contra `notif.variables`; borrador → publicada → archivada; restaurar | CA-K03, CA-K04 |
+| `Cola\ServicioCola` | Reserva con `FOR UPDATE SKIP LOCKED`; reintentos 30 s / 2 min / 10 min; incierto al vencer la reserva; allowlist | CA-K05–K07, K09 |
+| `Auditoria\Auditor` | Registro en `core.audit_log` | todas |
+
+## 4. API interna (n8n → backend)
+Encabezado `Authorization: Bearer <INTERNAL_API_TOKEN>`; límite de 600 peticiones por minuto, contado después de
+validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middleware `SoloApiEnSitioInterno`).
+
+| Método y ruta | Uso |
+|---|---|
+| `GET /interno/salud` | Estado, BD, modos y tamaño de la cola (503 si la BD no responde) |
+| `POST /interno/salida/reclamar` | `{canal:"whatsapp", limite:1–50}` → mensajes reservados y modo vigente. No entrega mensajes a personas o números desactivados, ni (en `allowlist`) a quien no sea de prueba |
+| `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
+
+Desde n8n la URL base es `http://app:8080/interno`.

@@ -3,16 +3,16 @@
 Actualizado: **2026-12-09**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.1 — Base de datos: completa (2026-12-09).** La 3.0 (arquitectura v2) se aprobó el mismo día con los valores
-por defecto de D-01 a D-18. Siguiente: **3.2 — Backend base**, pendiente de tu autorización.
+**3.2 — Backend base: completa (2026-12-09).** 3.0 (arquitectura v2) y 3.1 (base de datos) se completaron el mismo
+día. Siguiente: **3.3**, pendiente de tu autorización.
 
 ## Entorno
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001, 002 y 003 aplicadas (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 004 aplicadas (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; MCP activo; solo `ap__hola_mundo` (inactivo) |
-| Backend y panel | No creados (fase 3.2) |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 44 pruebas OK (165 aserciones) y prueba de humo de Apache 11/11. El servicio `app` no está en marcha: falta tu puesta en marcha ([backend-operacion.md](backend-operacion.md)) |
 | Evolution API | No instalada (fase 3.10, con autorización) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
@@ -23,10 +23,9 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 [README.md](README.md).
 
 ## Próximo paso
-Fase 3.2 (backend base): contenedor `app` con Laravel + Filament en `127.0.0.1:8090`, acceso al panel, API interna
-con token, servicios de identidad, permisos, parámetros, plantillas y cola, con pruebas automatizadas. Requiere tu
-autorización: crea un contenedor nuevo y descarga dependencias de Composer. Antes, agrega `APP_DB_PASSWORD` y
-`BI_READER_PASSWORD` a `.env` y ejecuta `scripts/db-activar-usuarios.sh` ([operación de la BD](base-datos-operacion.md)).
+1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, levantar `app`, crear tu usuario)
+   según [backend-operacion.md](backend-operacion.md) §1.
+2. Fase 3.3 según [plan-implementacion.md](plan-implementacion.md), con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
@@ -35,7 +34,15 @@ Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisi
 - Las tablas de la migración 001 quedan sin uso; no se borran sin tu autorización.
 - n8n sigue conectándose con el usuario administrador de la BD; el cambio a `n8n_app` está preparado y probado
   ([propuesta](sql/usuario_n8n.propuesta.sql)), pendiente de tu autorización (D-19).
-- Respaldos previos a la 002 y la 003 en `~/respaldos/automation-platform/` (WSL); historial en
+- La fase 3.2 pasó la revisión de `qa-seguridad`: ningún hallazgo crítico y todos los altos y medios corregidos
+  (allowlist y destinatarios desactivados en la propia reserva, resultado ligado al intento, código montado en solo
+  lectura, entre otros). Bajos aceptados: imagen con etiquetas sin fijar y con composer/git, y una condición de
+  carrera mínima del primer ADMIN en `panel:crear-usuario`.
+- `backend/CLAUDE.md` del esqueleto de Laravel pedía ejecutar un instalador externo (`curl … | iex`) e instalar
+  `laravel/boost`; no se siguió y se reemplazó por un puntero a las reglas del proyecto.
+- Las pruebas muestran un aviso por prueba: `phpdotenv` intenta leer `backend/.env`, que no existe a propósito. Es
+  inofensivo y no cambia el resultado.
+- Respaldos previos a la 002, 003 y 004 en `~/respaldos/automation-platform/` (WSL); historial en
   [base-datos-operacion.md](base-datos-operacion.md).
 - La fase 3.1 pasó la revisión de `qa-seguridad` (12 hallazgos, ninguno crítico; corregidos con la migración 003,
   los scripts y las pruebas).

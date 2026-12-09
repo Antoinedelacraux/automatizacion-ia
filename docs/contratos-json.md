@@ -119,17 +119,22 @@ Campos: `inbound_message_id`, `mime`, `archivo` (binario). Respuesta:
 (respuestas sin guardar la evidencia; una evidencia descartada después en el panel queda `descartada`).
 
 ## C9. Cola de salida
-`POST /interno/salida/reclamar` `{ "max": 10 }` →
+`POST /interno/salida/reclamar` `{ "canal": "whatsapp", "limite": 10 }` (ambos opcionales; `limite` 1–50, por defecto
+`cola.lote`) →
 ```json
 { "intervalo_ms": 4000, "jitter_ms": 2000, "modo": "dry_run",
   "mensajes": [ { "id": 88, "canal": "whatsapp", "destino": "51900000003", "es_prueba": true,
-                  "cuerpo": "🚛 SALIDA DE CAMIÓN\n…", "bloqueado_hasta": "2026-11-28T09:01:00-05:00" } ] }
+                  "cuerpo": "🚛 SALIDA DE CAMIÓN\n…", "intento": 1, "bloqueado_hasta": "2026-11-28T09:01:00-05:00" } ] }
 ```
 `POST /interno/salida/88/resultado` `{ "estado": "enviado" | "simulado" | "error_transitorio" | "error_permanente",
-"provider_message_id": "…", "error": null }`. El backend calcula el siguiente intento. n8n aplica el modo más
+"intento": 1, "provider_message_id": "…", "error": null }`. `intento` es obligatorio y debe ser el que devolvió
+`reclamar`: un resultado de otro intento se ignora (`{"aceptado": false}`). `provider_message_id` es obligatorio con
+`enviado`. El backend calcula el siguiente intento. n8n aplica el modo más
 restrictivo entre su `WHATSAPP_MODE` y el recibido, y en `allowlist` no envía mensajes con `es_prueba = false`.
 Solo se reclaman mensajes `pendiente`/`reintentar` con `programado_para <= now()` e `intentos < max_intentos`; un
-`enviando` vencido pasa a `incierto` y nunca se reclama de nuevo.
+`enviando` vencido pasa a `incierto` y nunca se reclama de nuevo. Los mensajes a personas o números desactivados se
+cancelan y nunca se entregan a n8n; en `allowlist`, tampoco los que no son de prueba (el backend lo aplica también
+en la reserva).
 
 ## C10. Tarea programada
 `POST /interno/tareas/seguimiento` `{ "ejecutada_en": "2026-11-28T11:05:00-05:00" }` →

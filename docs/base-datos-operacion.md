@@ -55,3 +55,4 @@ La migración 002 los crea **sin inicio de sesión**. Para activarlos:
 | 2026-12-08 | 001_core_schema | — (BD nueva) | — |
 | 2026-12-09 | 002_control_camiones | `~/respaldos/automation-platform/antes-002-20261209-125820.dump` | CA-B01–B06: 26/26 OK |
 | 2026-12-09 | 003_ajuste_privilegios | `~/respaldos/automation-platform/antes-003-20261209-130734.dump` | CA-B01–B06 y privilegios: 30/30 OK |
+| 2026-12-09 | 004_panel_referencias | `~/respaldos/automation-platform/antes-004-20261209-134934.dump` | Backend: 44/44 OK (BD desechable) |
