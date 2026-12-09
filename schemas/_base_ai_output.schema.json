@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "_base_ai_output",
+  "title": "Salida base de IA",
+  "description": "Contrato mínimo que toda salida de IA debe cumplir. Cada flujo lo extiende en 'data'.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "data", "missing_fields"],
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["ok", "insufficient_data"],
+      "description": "insufficient_data si faltan datos obligatorios; nunca inventar."
+    },
+    "data": {
+      "type": "object",
+      "description": "Campos específicos del flujo (definidos en schemas/<flujo>.schema.json)."
+    },
+    "missing_fields": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

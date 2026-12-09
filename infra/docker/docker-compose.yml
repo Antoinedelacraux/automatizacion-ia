@@ -1,0 +1,75 @@
+# Fase 2 — servicios base: postgres + n8n. Redis y Evolution quedan en perfiles opcionales.
+# Uso (desde la raíz del proyecto, dentro de WSL):
+#   docker compose -f infra/docker/docker-compose.yml --env-file .env up -d postgres n8n
+# Versiones fijadas el 2026-12-09.
+name: automation-platform
+
+services:
+  postgres:
+    image: postgres:16.16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ}
+    ports:
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"   # solo localhost
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ../../db/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      retries: 5
+
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:3.5.5
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB}
+      DB_POSTGRESDB_SCHEMA: n8n                      # separado del esquema 'core'
+      DB_POSTGRESDB_USER: ${POSTGRES_USER}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE}
+      TZ: ${TZ}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "336"                 # 14 días
+      WHATSAPP_MODE: ${WHATSAPP_MODE}
+    ports:
+      - "127.0.0.1:${N8N_HOST_PORT:-5678}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  # --- Fase 4: solo si se requiere cola/rate limit distribuido ---
+  redis:
+    image: redis:7-alpine
+    profiles: ["queue"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}"]
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
+
+  # --- Fase 5: WhatsApp. Imagen y variables a confirmar con la doc oficial de Evolution API ---
+  evolution:
+    image: atendai/evolution-api:latest    # VERIFICAR imagen/versión oficial vigente en Fase 5
+    profiles: ["whatsapp"]
+    environment:
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
+    ports:
+      - "127.0.0.1:${EVOLUTION_HOST_PORT:-8081}:8080"
+
+volumes:
+  pg_data:
+  n8n_data:

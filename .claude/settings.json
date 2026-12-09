@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Bash(docker rm:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker system prune:*)",
+      "Bash(git push --force:*)"
+    ],
+    "ask": [
+      "Bash(docker compose up:*)",
+      "Bash(docker compose down:*)",
+      "Bash(git push:*)",
+      "mcp__n8n__publish_workflow",
+      "mcp__n8n__unpublish_workflow",
+      "mcp__n8n__archive_workflow",
+      "mcp__n8n__execute_workflow",
+      "mcp__n8n__publish_agent",
+      "mcp__n8n__call_agent",
+      "mcp__n8n__delete_skill",
+      "mcp__n8n__delete_data_table_column",
+      "mcp__n8n__restore_workflow_version"
+    ]
+  }
+}
