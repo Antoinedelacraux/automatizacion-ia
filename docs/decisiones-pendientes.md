@@ -9,6 +9,7 @@ Quedan abiertas solo las que dependen de un momento posterior.
 | D-11b | ¿Registrar guía de remisión, número de viaje, capacidad, peso u horas de cosecha (hoy están en el Excel)? | Antes del piloto (3.12); se agregan con una migración nueva | No en esta versión, salvo que lo pidas |
 | D-12 | Hosting de producción | Antes del piloto | Esta PC, un VPS o un servidor de la empresa; la arquitectura no cambia |
 | D-17 | Repositorio remoto (D9) | Cuando lo autorices | GitHub o GitLab privado |
+| D-19 | ¿n8n pasa a un usuario de BD propio (`n8n_app`), sin acceso al negocio? | Cuando lo autorices; requiere reiniciar n8n y una contraseña nueva en `.env` | Sí, antes del piloto ([propuesta probada](sql/usuario_n8n.propuesta.sql)) |
 
 ## Aprobadas el 2026-12-09 (fase 3.0)
 | # | Decisión | Resolución |

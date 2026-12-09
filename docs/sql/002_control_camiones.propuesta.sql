@@ -1,6 +1,6 @@
 -- =====================================================================================
--- PROPUESTA v2 de migración 002 — Control de camiones. NO EJECUTAR en la BD del proyecto:
--- aprobada como diseño el 2026-12-09 (fase 3.0); se copiará a db/migrations/ en la fase 3.1, con autorización.
+-- PROPUESTA v2 de migración 002 — Control de camiones (registro histórico del diseño revisado):
+-- Aplicada como db/migrations/002_control_camiones.sql en la fase 3.1 (2026-12-09). Este archivo es histórico.
 -- Extiende la 001 sin modificar ni borrar sus tablas (core.flows, core.outbox, … quedan sin uso).
 -- Las reglas de negocio viven en el backend (ADR-007); aquí solo integridad, totales y configuración.
 -- =====================================================================================

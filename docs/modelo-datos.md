@@ -81,7 +81,19 @@ para pruebas y luego se cargan desde el panel.
 | Consolidado diario | 20:00 (desactivado al inicio) | global |
 | IA: tope mensual / diario | USD 20 / USD 1 | global |
 
-## 6. Retención
+## 6. Roles de base de datos
+| Rol | Uso | Acceso |
+|---|---|---|
+| Administrador (`POSTGRES_USER`) | Migraciones y respaldos | Todo |
+| `app` | Backend y panel (fase 3.2) | Lee, inserta y actualiza el negocio; `DELETE` solo en configuración editable (permisos, suscripciones, parámetros), conversaciones y tablas con purga por retención; crea tablas solo en `panel`; auditoría e historial de solo inserción; sin acceso a `n8n` ni a las tablas de la 001 |
+| `bi_reader` | Power BI | Solo lee `reporting` (sin teléfonos ni licencias) |
+| `n8n_app` (propuesto) | n8n | Solo su esquema `n8n` ([propuesta](sql/usuario_n8n.propuesta.sql), pendiente de autorización) |
+
+Solo los roles explícitos pueden conectarse a la BD (migración 003 quita `CONNECT` y `TEMPORARY` a `PUBLIC`). Los
+roles se crean sin inicio de sesión; `scripts/db-activar-usuarios.sh` los activa con las contraseñas de `.env`
+([operación](base-datos-operacion.md)).
+
+## 7. Retención
 | Dato | Plazo |
 |---|---|
 | Payload crudo de mensajes entrantes | 90 días (el texto queda copiado en el historial) |

@@ -113,7 +113,9 @@ Autenticación por token de servicio (credencial de n8n), solo en la red interna
 
 ## 8. Variables de entorno nuevas
 `APP_KEY`, `APP_URL`, `INTERNAL_API_TOKEN`, `WA_WEBHOOK_TOKEN`, `EVOLUTION_API_KEY`, `EVOLUTION_INSTANCE`,
-`AI_MODE` (mock|live), `WHATSAPP_MODE` (dry_run|allowlist|live), `MEDIA_MAX_MB`. Todas en `.env`; nunca en el código.
+`AI_MODE` (mock|live), `WHATSAPP_MODE` (dry_run|allowlist|live), `MEDIA_MAX_MB`, `APP_DB_PASSWORD` y
+`BI_READER_PASSWORD` (roles `app` y `bi_reader`, fase 3.1) y, cuando se autorice, `N8N_DB_PASSWORD`. Todas en
+`.env`; nunca en el código.
 
 ## 9. Decisiones
 [ADR-002](adr/002-procesamiento-hibrido.md) híbrido · [ADR-003](adr/003-modelo-ia-haiku.md) Haiku ·
