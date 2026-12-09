@@ -1,4 +1,4 @@
-# Operación del backend y el panel (fases 3.2 a 3.4)
+# Operación del backend y el panel (fases 3.2 a 3.5)
 
 Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
 Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
@@ -42,7 +42,7 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 |---|---|---|
 | `Permisos\EvaluadorPermisos` | Denegar explícito > permitir explícito > rol; alcance por fundo; persona activa y rol vigente | CA-K02 |
 | `Parametros\ServicioParametros` | Resolución ruta → destino → fundo → global → defecto; validación de tipo, rango y alcance; auditoría | CA-K08 |
-| `Plantillas\MotorPlantillas` / `ServicioPlantillas` | Mustache sin escape HTML; validación contra `notif.variables`; borrador → publicada → archivada; restaurar | CA-K03, CA-K04 |
+| `Plantillas\MotorPlantillas` / `ServicioPlantillas` | Mustache sin escape HTML; validación contra `notif.variables`; borrador → publicada → archivada; restaurar; vista previa (ejemplo o viaje visible); plantillas por rol; envío de prueba por la cola; permisos `panel.plantillas.*` | CA-K03, CA-K04, CA-T01–T08 |
 | `Cola\ServicioCola` | Reserva con `FOR UPDATE SKIP LOCKED`; reintentos 30 s / 2 min / 10 min; incierto al vencer la reserva; allowlist | CA-K05–K07, K09 |
 | `Auditoria\Auditor` | Registro en `core.audit_log` | todas |
 | `Texto\Normalizador`, `Interpretacion\ParserSalida` | Parser determinista del formato estándar con errores leves (etiquetas con hasta 2 errores, `8.59`, `F9J 813`, emojis, totales) | `ParserSalidaTest`, CA-S01, S02, S07 |
@@ -63,6 +63,7 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | Roles y permisos | `/roles-y-permisos` | `panel.permisos` (editar: además `panel.roles.admin`) |
 | Fundos, destinos, rutas, variedades, vehículos, conductores | `/fundos`, `/destinos`, `/rutas`, `/variedades`, `/vehiculos`, `/conductores` | `panel.catalogos` |
 | Parámetros | `/parametros` | `panel.parametros` |
+| Plantillas | `/plantillas` | cualquiera de `panel.plantillas.editar`, `.publicar`, `.prueba` (cada acción exige el suyo) |
 
 El inicio de sesión bloquea una cuenta 15 minutos tras 5 intentos fallidos con su correo (además del límite por IP).
 Ninguna pantalla borra: se desactiva ([ADR-015](adr/015-panel-de-administracion.md)).

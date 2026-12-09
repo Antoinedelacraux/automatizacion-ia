@@ -3,13 +3,20 @@
 Actualizado: **2026-12-09**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.4 — Panel I: administración: implementada (2026-12-09).** La 3.3 (registro de salida simulado) está
+**3.5 — Panel II: plantillas: implementada (2026-12-09).** La 3.4 (administración) quedó en el commit 16b23c3. La 3.3 (registro de salida simulado) está
 implementada y sigue pendiente de crear sus 4 workflows en n8n (no había MCP de n8n conectado). 3.0, 3.1 y 3.2 se
 completaron el mismo día.
 
 Panel (3.4, [ADR-015](adr/015-panel-de-administracion.md)): personas con números, roles por fundo, permisos
 especiales, notificaciones, permisos efectivos y actividad en una sola pantalla; matriz rol × permiso; catálogos
 (fundos, destinos, rutas, variedades, vehículos, conductores) y parámetros con valores por fundo, destino o ruta.
+Plantillas (3.5, [ADR-016](adr/016-editor-de-plantillas.md)): editor con vista previa en vivo (datos de ejemplo o
+de un viaje real visible para el usuario), validación al escribir, variables y emojis que se insertan con un clic,
+versiones con autor, fecha y nota, publicar y restaurar, plantillas por rol y envío de prueba por la cola (solo a
+personas de prueba y con datos de ejemplo; en `dry_run` queda simulado). Sin IA. Revisión `qa-seguridad`: 1 medio y
+7 bajos, todos corregidos (prueba sin datos de terceros, idempotente y dentro del límite de WhatsApp; carrera al
+crear plantilla por rol; sin versiones duplicadas; pruebas de permisos y de CA-P02 desde la página).
+
 Todo se guarda con los servicios de `app/Dominio` (RN-10: sin autoasignación, solo se concede lo que se tiene, siempre
 un administrador activo; auditoría antes/después). Login con bloqueo por cuenta tras 5 intentos fallidos.
 
@@ -18,7 +25,7 @@ al remitente, interpreta el formato estándar sin IA (con errores leves), pregun
 con código, lotes, historial, cierre automático del viaje anterior de la placa y notificaciones encoladas a los
 suscriptores con permiso. Los mensajes libres van a la IA **simulada** (respuestas de `prompts/camiones/interpretar/mock/`),
 con verificación de evidencia: un valor que no está en el texto nunca llega a la BD.
-Pruebas: backend 89/89, 517 aserciones (CA-S01–S11, CA-P01–P11, regresiones y 3.2), workflows 8/8 con Node
+Pruebas: backend 96/96, 612 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–T08, regresiones y 3.2), workflows 8/8 con Node
 (normalización de Evolution y CA-S12).
 
 ## Entorno
@@ -44,7 +51,7 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
    `Backend interno` y `Webhook Evolution` que crees tú en n8n ([workflows-n8n.md](workflows-n8n.md)).
 3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-4. Siguientes fases (3.5, 3.6, 3.10), cada una con tu autorización.
+4. Siguientes fases (3.6, 3.10), cada una con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
