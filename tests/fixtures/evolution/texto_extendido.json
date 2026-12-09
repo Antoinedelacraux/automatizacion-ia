@@ -1,0 +1,1 @@
+{"event":"messages.upsert","instance":"bot-prueba","data":{"key":{"remoteJid":"51900000002@s.whatsapp.net","fromMe":false,"id":"3EB0EXT0001"},"messageType":"extendedTextMessage","message":{"extendedTextMessage":{"text":"Hola, buenos días"}},"messageTimestamp":"1795874340"}}

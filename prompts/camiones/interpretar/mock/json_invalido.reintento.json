@@ -1,0 +1,1 @@
+{"intencion":"registro_salida","referencia_viaje":null,"salida":{"fundo":null,"destino":"SAFCO","conductor":null,"licencia":null,"marca":null,"placa":"B67-908","fecha":null,"hora":null,"ganchos":null,"cobertores":null,"lotes":[]},"operaciones":[],"faltantes":["fundo","conductor","licencia","fecha","hora","lotes"],"ambiguedades":[]}

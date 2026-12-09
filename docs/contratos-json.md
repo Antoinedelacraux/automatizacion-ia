@@ -38,11 +38,13 @@ eventos. LID (`@lid`): se toma el identificador alterno si el payload lo trae; s
 
 ## C3. AccionSiguiente (respuesta de `POST /interno/mensajes`)
 ```json
-{ "inbound_message_id": 1201, "accion": "interpretar_ia",
+{ "inbound_message_id": 1201, "accion": "interpretar_ia", "motivo": null,
   "pedido_ia": { "…": "ver C4" }, "medio": null }
 ```
 `accion` ∈ `ninguna` (ignorado, duplicado, no autorizado, o todo ya resuelto y encolado) · `interpretar_ia` ·
-`descargar_medio` (con `medio: {provider_message_id}`). Las respuestas al usuario **nunca** viajan aquí: el backend
+`descargar_medio` (con `medio: {provider_message_id}`). `motivo` explica el resultado para el registro de n8n
+(`registrado`, `duplicado`, `no_autorizado`, `ignorado`, `pregunta`, `rechazada`, `irrelevante`, `desconocida`,
+`reintento`, …); n8n solo decide por `accion`. Las respuestas al usuario **nunca** viajan aquí: el backend
 las encola y las envía el despachador.
 
 ## C4. PedidoIA y respuesta cruda
@@ -51,9 +53,10 @@ las encola y las envía el despachador.
   "schema_version": "v2", "max_tokens": 1000,
   "system": "…prompt estable…", "schema": { "…": "ia_interpretacion v2" },
   "user": "<ahora>2026-11-28 09:30</ahora><mensaje>Cambia la placa …</mensaje>",
-  "fixture": "correccion_multiple_01" }
+  "fixture": "correccion_multiple_01", "respuesta_mock": "{\"intencion\":\"correccion_viaje\", …}" }
 ```
-n8n llama a la API (o devuelve el fixture en `mock`) y entrega a `POST /interno/ia/resultado`:
+`fixture` y `respuesta_mock` solo vienen en `mock` (de `prompts/<flujo>/mock/`, [ADR-014](adr/014-entrada-y-ia-simulada.md)).
+n8n llama a la API (o devuelve `respuesta_mock` en `mock`) y entrega a `POST /interno/ia/resultado`:
 `{ "llamada_id": 77, "ok": true, "contenido": "<json devuelto>", "usage": { "input_tokens": 2241, "output_tokens": 388,
 "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0 }, "latencia_ms": 1830, "error": null }`.
 El backend responde con otra `AccionSiguiente` (normalmente `ninguna`, o `interpretar_ia` para el único reintento,

@@ -47,7 +47,7 @@ services:
       N8N_PROTOCOL: http
       EXECUTIONS_DATA_PRUNE: "true"
       EXECUTIONS_DATA_MAX_AGE: "336"                 # 14 días
-      WHATSAPP_MODE: ${WHATSAPP_MODE}
+      WHATSAPP_MODE: ${WHATSAPP_MODE:-dry_run}
     ports:
       - "127.0.0.1:${N8N_HOST_PORT:-5678}:5678"
     volumes:
@@ -94,6 +94,8 @@ services:
       - ../../backend:/var/www/html:ro
       - ../../backend/storage:/var/www/html/storage
       - ../../backend/bootstrap/cache:/var/www/html/bootstrap/cache
+      - ../../prompts:/var/www/recursos/prompts:ro     # prompts y respuestas simuladas de la IA
+      - ../../schemas:/var/www/recursos/schemas:ro
       - app_vendor:/var/www/html/vendor:ro            # dependencias de Composer fuera de /mnt/c (scripts/app.sh)
       - media:/var/www/media
 

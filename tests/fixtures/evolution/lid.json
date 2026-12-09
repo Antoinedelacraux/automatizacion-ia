@@ -1,0 +1,1 @@
+{"event":"messages.upsert","instance":"bot-prueba","data":{"key":{"remoteJid":"123456789012345@lid","remoteJidAlt":"51900000003@s.whatsapp.net","fromMe":false,"id":"3EB0LID0001"},"messageType":"conversation","message":{"conversation":"Hola"},"messageTimestamp":1795874340}}

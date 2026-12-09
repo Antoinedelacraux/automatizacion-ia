@@ -1,0 +1,1 @@
+{"event":"messages.upsert","instance":"bot-prueba","data":{"key":{"remoteJid":"51900000001@s.whatsapp.net","fromMe":false,"id":"3EB0IMG0001"},"messageType":"imageMessage","message":{"imageMessage":{"caption":"llegó F9J-813","mimetype":"image/jpeg","fileLength":"123456"}},"messageTimestamp":1795874340}}

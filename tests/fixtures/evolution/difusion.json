@@ -1,0 +1,1 @@
+{"event":"messages.upsert","instance":"bot-prueba","data":{"key":{"remoteJid":"status@broadcast","fromMe":false,"id":"3EB0STS0001"},"message":{"conversation":"estado"},"messageTimestamp":1795874340}}

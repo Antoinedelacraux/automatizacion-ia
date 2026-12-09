@@ -1,4 +1,4 @@
-# Operación del backend y el panel (fase 3.2)
+# Operación del backend y el panel (fases 3.2 y 3.3)
 
 Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
 Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
@@ -45,6 +45,13 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Plantillas\MotorPlantillas` / `ServicioPlantillas` | Mustache sin escape HTML; validación contra `notif.variables`; borrador → publicada → archivada; restaurar | CA-K03, CA-K04 |
 | `Cola\ServicioCola` | Reserva con `FOR UPDATE SKIP LOCKED`; reintentos 30 s / 2 min / 10 min; incierto al vencer la reserva; allowlist | CA-K05–K07, K09 |
 | `Auditoria\Auditor` | Registro en `core.audit_log` | todas |
+| `Texto\Normalizador`, `Interpretacion\ParserSalida` | Parser determinista del formato estándar con errores leves (etiquetas con hasta 2 errores, `8.59`, `F9J 813`, emojis, totales) | `ParserSalidaTest`, CA-S01, S02, S07 |
+| `Interpretacion\ValidadorInterpretacion` / `Evidencia` | Estructura del contrato C5 y verificación de evidencia de cada valor (RN-9.4) | CA-S08 |
+| `Viajes\NormalizadorSalida` | Catálogo (fundo, destino, variedad por código o alias), placa, ventana de fecha y hora, herencia de variedad, faltantes y pregunta | CA-S06, S11 |
+| `Viajes\ServicioRegistro` | RN-2 en una transacción: permiso, duplicado por contenido, vehículo y conductor, cierre del viaje abierto, código, seguimiento, historial, confirmación y difusión | CA-S01, S05, S09, S10 |
+| `Notificaciones\ServicioNotificaciones` | Encolado al actor y difusión a suscriptores con permiso sobre el fundo, plantilla por rol, horario y `dedupe_key` | CA-S04, S09 |
+| `IA\ServicioIA` / `RespuestasSimuladas` | PedidoIA (C4) con topes y presupuesto; en `mock`, respuesta de `prompts/<flujo>/mock/`; un resultado por pedido y un reintento | CA-S08 |
+| `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro | CA-S01–S11 |
 
 ## 4. API interna (n8n → backend)
 Encabezado `Authorization: Bearer <INTERNAL_API_TOKEN>`; límite de 600 peticiones por minuto, contado después de
@@ -54,6 +61,10 @@ validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middlewa
 |---|---|
 | `GET /interno/salud` | Estado, BD, modos y tamaño de la cola (503 si la BD no responde) |
 | `POST /interno/salida/reclamar` | `{canal:"whatsapp", limite:1–50}` → mensajes reservados y modo vigente. No entrega mensajes a personas o números desactivados, ni (en `allowlist`) a quien no sea de prueba |
+| `POST /interno/mensajes` | MensajeEntrante (C2) → AccionSiguiente (C3) con `motivo`. Idempotente por `(canal, instancia, provider_message_id)` |
+| `POST /interno/ia/resultado` | Resultado de un PedidoIA (C4). Un solo resultado por `llamada_id` (`aceptado:false` si se repite; 404 si no existe) |
+| `POST /interno/errores` | `{workflow, nodo?, mensaje, ejecucion_id}` desde `ap__error_handler` → `core.error_log` y una `sistema.alerta` por ejecución |
 | `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
 
-Desde n8n la URL base es `http://app:8080/interno`.
+Desde n8n la URL base es `http://app:8080/interno`. El contenedor monta `prompts/` y `schemas/` en solo lectura en
+`/var/www/recursos` (prompt del sistema, schema y respuestas simuladas de la IA).

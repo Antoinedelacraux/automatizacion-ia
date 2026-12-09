@@ -20,5 +20,5 @@ exec docker run --rm -i ${APP_RED:+--network "$APP_RED"} \
   -e COMPOSER_HOME=/tmp/composer -e COMPOSER_NO_INTERACTION=1 -e COMPOSER_PROCESS_TIMEOUT=1800 \
   ${APP_ENV_ARGS:-} \
   -u "$(id -u):$(id -g)" \
-  -v "$raiz/backend:/var/www/html" -v "$vol:/var/www/html/vendor" -w /var/www/html \
+  -v "$raiz/backend:/var/www/html" -v "$vol:/var/www/html/vendor" -w /var/www/html   -v "$raiz/prompts:/var/www/recursos/prompts:ro" -v "$raiz/schemas:/var/www/recursos/schemas:ro" \
   "$imagen" "$@"

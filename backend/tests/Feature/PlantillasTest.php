@@ -15,7 +15,7 @@ class PlantillasTest extends TestCase
     use DatabaseTransactions;
 
     /** Mensaje de salida tal como figura en los requerimientos (ejemplo del usuario). */
-    private const ESPERADO = <<<'TXT'
+    public const ESPERADO = <<<'TXT'
 🚛 SALIDA DE CAMIÓN
 📅 Fecha: 28/11/2026
 🕒 Hora: 08:59

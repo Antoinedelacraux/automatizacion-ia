@@ -3,16 +3,24 @@
 Actualizado: **2026-12-09**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.2 — Backend base: completa (2026-12-09).** 3.0 (arquitectura v2) y 3.1 (base de datos) se completaron el mismo
-día. Siguiente: **3.3**, pendiente de tu autorización.
+**3.3 — Registro de salida simulado: implementada (2026-12-09)**, pendiente de crear sus 4 workflows en n8n (esta
+sesión no tenía el MCP de n8n conectado). 3.0, 3.1 y 3.2 se completaron el mismo día.
+
+Qué hace hoy el backend (`POST /interno/mensajes`): recibe un mensaje de WhatsApp normalizado, lo deduplica, identifica
+al remitente, interpreta el formato estándar sin IA (con errores leves), pregunta lo que falta y registra la salida
+con código, lotes, historial, cierre automático del viaje anterior de la placa y notificaciones encoladas a los
+suscriptores con permiso. Los mensajes libres van a la IA **simulada** (respuestas de `prompts/camiones/interpretar/mock/`),
+con verificación de evidencia: un valor que no está en el texto nunca llega a la BD.
+Pruebas: backend 70/70 (CA-S01–S11, regresiones de la revisión y 3.2), workflows 8/8 con Node (normalización de
+Evolution y CA-S12).
 
 ## Entorno
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 004 aplicadas (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
-| n8n 3.5.5 | `127.0.0.1:5678`; MCP activo; solo `ap__hola_mundo` (inactivo) |
-| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 44 pruebas OK (165 aserciones) y prueba de humo de Apache 11/11. El servicio `app` no está en marcha: falta tu puesta en marcha ([backend-operacion.md](backend-operacion.md)) |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 005 aplicadas (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 70 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | No instalada (fase 3.10, con autorización) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
@@ -23,12 +31,28 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 [README.md](README.md).
 
 ## Próximo paso
-1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, levantar `app`, crear tu usuario)
-   según [backend-operacion.md](backend-operacion.md) §1.
-2. Fase 3.3 según [plan-implementacion.md](plan-implementacion.md), con tu autorización.
+1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
+   [backend-operacion.md](backend-operacion.md) §1.
+2. Crear en n8n (inactivos) los 4 workflows de la 3.3 en una sesión con el MCP de n8n conectado, con las credenciales
+   `Backend interno` y `Webhook Evolution` que crees tú en n8n ([workflows-n8n.md](workflows-n8n.md)).
+3. Siguientes fases (3.4 y 3.6 en paralelo, 3.10), cada una con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
+- Revisión `qa-seguridad` de la 3.3: 4 altos, 4 medios y 7 bajos. Corregidos los altos y medios (mensaje que falla a
+  mitad queda listo para el reintento de n8n y en `core.error_log`; migración 005 sin tabla temporal, válida también
+  al crear una BD nueva; sin deduplicar respuestas de una conversación; una salida atrasada no cierra un viaje más
+  reciente; una sola conversación abierta; cantidades de la IA sin evidenciar con partes de fechas, horas o códigos;
+  n8n sin guardar ejecuciones fallidas con datos personales; alerta de error con clave estable) y los bajos 11, 14 y
+  15 (alerta sin licencia, texto del usuario sin etiquetas del prompt, `WHATSAPP_MODE` de n8n por defecto `dry_run`).
+  Quedan para fases siguientes: barrido de mensajes atascados en `procesando` (tareas, 3.6), confirmación del usuario
+  para registros interpretados por IA (`operaciones.confirmar`, 3.6), permiso y aviso al cerrar un viaje abierto de
+  otro fundo, tope de IA con bloqueo y caché de llamadas (3.9).
+- La migración 005 se reescribió después de aplicarla (mismo efecto, sin tabla temporal); no hace falta volver a
+  aplicarla en la BD del proyecto.
+- Las correcciones y cancelaciones por WhatsApp responden «aún no disponible» hasta la fase 3.6; las fotos de llegada
+  se guardan como `ignorado` hasta la 3.7.
+- Respaldo previo a la 005: `~/respaldos/automation-platform/antes-005-20261209-141939.dump` (WSL).
 - `.env.example` conserva la variable obsoleta `N8N_BASIC_AUTH_ACTIVE` (la regla de seguridad impide que Claude lo
   lea o edite; puedes borrarla a mano).
 - Las tablas de la migración 001 quedan sin uso; no se borran sin tu autorización.
