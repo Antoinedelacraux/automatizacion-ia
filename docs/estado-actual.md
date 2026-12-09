@@ -3,16 +3,23 @@
 Actualizado: **2026-12-09**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.3 — Registro de salida simulado: implementada (2026-12-09)**, pendiente de crear sus 4 workflows en n8n (esta
-sesión no tenía el MCP de n8n conectado). 3.0, 3.1 y 3.2 se completaron el mismo día.
+**3.4 — Panel I: administración: implementada (2026-12-09).** La 3.3 (registro de salida simulado) está
+implementada y sigue pendiente de crear sus 4 workflows en n8n (no había MCP de n8n conectado). 3.0, 3.1 y 3.2 se
+completaron el mismo día.
+
+Panel (3.4, [ADR-015](adr/015-panel-de-administracion.md)): personas con números, roles por fundo, permisos
+especiales, notificaciones, permisos efectivos y actividad en una sola pantalla; matriz rol × permiso; catálogos
+(fundos, destinos, rutas, variedades, vehículos, conductores) y parámetros con valores por fundo, destino o ruta.
+Todo se guarda con los servicios de `app/Dominio` (RN-10: sin autoasignación, solo se concede lo que se tiene, siempre
+un administrador activo; auditoría antes/después). Login con bloqueo por cuenta tras 5 intentos fallidos.
 
 Qué hace hoy el backend (`POST /interno/mensajes`): recibe un mensaje de WhatsApp normalizado, lo deduplica, identifica
 al remitente, interpreta el formato estándar sin IA (con errores leves), pregunta lo que falta y registra la salida
 con código, lotes, historial, cierre automático del viaje anterior de la placa y notificaciones encoladas a los
 suscriptores con permiso. Los mensajes libres van a la IA **simulada** (respuestas de `prompts/camiones/interpretar/mock/`),
 con verificación de evidencia: un valor que no está en el texto nunca llega a la BD.
-Pruebas: backend 70/70 (CA-S01–S11, regresiones de la revisión y 3.2), workflows 8/8 con Node (normalización de
-Evolution y CA-S12).
+Pruebas: backend 89/89, 517 aserciones (CA-S01–S11, CA-P01–P11, regresiones y 3.2), workflows 8/8 con Node
+(normalización de Evolution y CA-S12).
 
 ## Entorno
 | Componente | Estado |
@@ -35,10 +42,21 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
    [backend-operacion.md](backend-operacion.md) §1.
 2. Crear en n8n (inactivos) los 4 workflows de la 3.3 en una sesión con el MCP de n8n conectado, con las credenciales
    `Backend interno` y `Webhook Evolution` que crees tú en n8n ([workflows-n8n.md](workflows-n8n.md)).
-3. Siguientes fases (3.4 y 3.6 en paralelo, 3.10), cada una con tu autorización.
+3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
+   (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
+4. Siguientes fases (3.5, 3.6, 3.10), cada una con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
+- Revisión `qa-seguridad` de la 3.4: 2 altos, 3 medios y 5 bajos. Corregidos: quien tiene algo que el gestor no
+  tiene (o es ADMIN) solo admite cambios de nombre y notas sin `panel.roles.admin` (evita ponerle un número propio a
+  un administrador, dejarlo sin acceso con «denegar» o desactivarlo); siempre queda una persona activa que puede
+  entrar y administrar (no basta el rol); marcar personas de prueba requiere `panel.roles.admin`; los cambios de
+  personas se serializan (bloqueo consultivo); fecha de vigencia inválida o choque de unicidad dan un error legible;
+  un rol vencido ya no impide editar la ficha; número ficticio en una prueba. Quedan: el bloqueo de 15 min por correo
+  lo puede provocar un tercero (aceptado, ADR-015); vincular un conductor a una persona exige solo `panel.catalogos`
+  (revisar en 3.7, cuando esa vinculación autorice fotos de llegada); dos alias iguales guardados a la vez en
+  catálogos distintos no tienen respaldo en la BD.
 - Revisión `qa-seguridad` de la 3.3: 4 altos, 4 medios y 7 bajos. Corregidos los altos y medios (mensaje que falla a
   mitad queda listo para el reintento de n8n y en `core.error_log`; migración 005 sin tabla temporal, válida también
   al crear una BD nueva; sin deduplicar respuestas de una conversación; una salida atrasada no cierra un viaje más

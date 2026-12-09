@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Auth\Ingreso;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -27,7 +28,8 @@ class AdminPanelProvider extends PanelProvider
             ->id('panel')
             ->path('')                                   // el panel ocupa la raíz: http://127.0.0.1:8090/
             ->brandName('Control de camiones')
-            ->login()
+            ->login(Ingreso::class)                      // bloqueo por cuenta tras 5 intentos fallidos (CA-P01)
+            ->navigationGroups(['Personas y permisos', 'Catálogos', 'Configuración'])
             ->colors([
                 'primary' => Color::Emerald,
             ])

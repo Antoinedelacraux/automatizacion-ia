@@ -40,3 +40,4 @@
 | 012 | [Parámetros con alcance](adr/012-parametros-con-alcance.md) | Propuesta |
 | 013 | [Entorno del backend](adr/013-entorno-del-backend.md) | Aceptada |
 | 014 | [Entrada de mensajes, IA simulada y webhook](adr/014-entrada-y-ia-simulada.md) | Aceptada |
+| 015 | [Panel de administración sobre los servicios del dominio](adr/015-panel-de-administracion.md) | Aceptada |

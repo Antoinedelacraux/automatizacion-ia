@@ -1,4 +1,4 @@
-# Operación del backend y el panel (fases 3.2 y 3.3)
+# Operación del backend y el panel (fases 3.2 a 3.4)
 
 Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
 Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
@@ -52,6 +52,20 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Notificaciones\ServicioNotificaciones` | Encolado al actor y difusión a suscriptores con permiso sobre el fundo, plantilla por rol, horario y `dedupe_key` | CA-S04, S09 |
 | `IA\ServicioIA` / `RespuestasSimuladas` | PedidoIA (C4) con topes y presupuesto; en `mock`, respuesta de `prompts/<flujo>/mock/`; un resultado por pedido y un reintento | CA-S08 |
 | `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro | CA-S01–S11 |
+| `Personas\ServicioPersonas` | Alta y edición de personas con números, roles, permisos especiales y suscripciones en una transacción; RN-10 (sin autoasignación, solo se concede lo que se tiene, siempre un administrador activo); al desactivar cancela envíos pendientes y conversaciones; actividad | CA-P03–P06, P09, P11 |
+| `Permisos\ServicioMatriz` | Matriz rol × permiso (requiere `panel.permisos` y `panel.roles.admin`; ADMIN inmutable) y permisos efectivos | CA-P07 |
+| `Catalogos\ServicioCatalogos` | Fundos, destinos, rutas, variedades, vehículos y conductores: normalización, unicidad de código y alias, auditoría; sin borrado | CA-P02 |
+
+### Pantallas del panel (fase 3.4)
+| Pantalla | Ruta | Permiso |
+|---|---|---|
+| Personas | `/personas` | `panel.personas` |
+| Roles y permisos | `/roles-y-permisos` | `panel.permisos` (editar: además `panel.roles.admin`) |
+| Fundos, destinos, rutas, variedades, vehículos, conductores | `/fundos`, `/destinos`, `/rutas`, `/variedades`, `/vehiculos`, `/conductores` | `panel.catalogos` |
+| Parámetros | `/parametros` | `panel.parametros` |
+
+El inicio de sesión bloquea una cuenta 15 minutos tras 5 intentos fallidos con su correo (además del límite por IP).
+Ninguna pantalla borra: se desactiva ([ADR-015](adr/015-panel-de-administracion.md)).
 
 ## 4. API interna (n8n → backend)
 Encabezado `Authorization: Bearer <INTERNAL_API_TOKEN>`; límite de 600 peticiones por minuto, contado después de
