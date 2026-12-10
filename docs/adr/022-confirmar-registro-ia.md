@@ -58,4 +58,4 @@ está en el texto (por ejemplo, las jabas de un lote asignadas a otro). Era un p
   - Si la salida ya estaba registrada, el duplicado se detecta recién con el «SÍ» («Esta salida ya está
     registrada»), no antes de preguntar.
   - Lo registrado puede diferir de lo mostrado si el catálogo cambió entre la pregunta y el «SÍ» (ver la segunda
-    consecuencias).
+    consecuencia).
