@@ -6,7 +6,7 @@ Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión
 **3.10 — Evolution API real: implementada (2026-12-10); falta tu puesta en marcha y la verificación con el número.**
 Después de la 3.10: tareas de mantenimiento y de presupuesto de la IA (ADR-021) implementadas el 2026-12-10; la
 migración 010 se aplicó el mismo día con respaldo. Luego, confirmación de los registros de salida interpretados por la
-IA (ADR-022); la migración 011 queda pendiente de aplicar con tu autorización.
+IA (ADR-022), con la migración 011 aplicada el mismo día con respaldo.
 La 3.8 (monitor y reportes) quedó en el commit 30281dc (migración 008 aplicada), la 3.7 (llegadas y seguimiento) en el commit
 c581ed9, la 3.6 (operaciones) en 57bd64e, la 3.5
 (plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
@@ -135,7 +135,7 @@ interpretado por la IA ya no crea el viaje directamente. Se muestra lo entendido
 fecha y hora, lotes y totales) y se espera «SÍ»; «NO» lo descarta; otra respuesta repite la pregunta. Con
 `operaciones.confirmar = siempre` también se confirman los del formato estándar; con `solo_destructiva`, ninguno. El
 mensaje que abrió una conversación deja de quedar «esperando respuesta» al cerrarse por cualquier motivo. Migración
-011 (tipo de conversación `confirmar_registro`) lista, sin aplicar. Probado: 197 pruebas del backend (1567
+011 (tipo de conversación `confirmar_registro`) aplicada el 2026-12-10 con `antes-011-20261210-133614.dump`. Probado: 197 pruebas del backend (1567
 aserciones) y migraciones 001–011 dos veces.
 Revisión `qa-seguridad`: sin altos, 4 medios y 8 bajos.
 - Medios corregidos:
@@ -152,7 +152,7 @@ Revisión `qa-seguridad`: sin altos, 4 medios y 8 bajos.
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 010 aplicadas (009 el 2026-12-10 con `antes-009-20261210-121959.dump`; 010 el mismo día con `antes-010-20261210-130353.dump`) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 011 aplicadas (009 el 2026-12-10 con `antes-009-20261210-121959.dump`; 010 y 011 el mismo día con `antes-010-20261210-130353.dump` y `antes-011-20261210-133614.dump`) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
 | Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 191 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | Preparada, sin instalar: servicio `evolution` (v2.3.8 fijada por digest, perfil `whatsapp`) en compose; probada en contenedores desechables (sin número vinculado). Instalación y vinculación según [evolution-operacion.md](evolution-operacion.md) |
@@ -165,19 +165,18 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 [README.md](README.md).
 
 ## Próximo paso
-1. Aplicar la migración 011 (confirmación de registros de la IA), con respaldo y tu autorización.
-2. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
+1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
    [backend-operacion.md](backend-operacion.md) §1.
-3. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
+2. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
    de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution`, `Evolution API` y `Evolution BD`
    ([workflows-n8n.md](workflows-n8n.md), [evolution-operacion.md](evolution-operacion.md) §1.6).
-4. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
+3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
    ([evolution-operacion.md](evolution-operacion.md)). Agrega a `.env.example` `EVOLUTION_DB_PASSWORD` y
    `WA_WEBHOOK_TOKEN` (sin valores).
-5. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
+4. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-6. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
-7. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
+5. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
+6. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
    necesita además tu autorización escrita.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 

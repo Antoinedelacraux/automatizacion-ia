@@ -33,8 +33,7 @@ La fase 3.10 agrega `009_recuperacion_whatsapp.sql` (parámetros `automatizacion
 La tarea de mantenimiento y presupuesto (ADR-021) agrega `010_mantenimiento_presupuesto.sql` (5 parámetros y retención mínima
 de 62 días), **aplicada** el 2026-12-10 con el respaldo `antes-010-20261210-130353.dump`.
 La confirmación de registros de la IA (ADR-022) agrega `011_confirmar_registro.sql` (tipo de conversación
-`confirmar_registro`), **pendiente de aplicar** con tu autorización: respaldo y
-`RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/011_confirmar_registro.sql`.
+`confirmar_registro`), **aplicada** el 2026-12-10 con el respaldo `antes-011-20261210-133614.dump`.
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
