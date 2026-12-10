@@ -30,8 +30,8 @@ volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 La fase 3.10 agrega `009_recuperacion_whatsapp.sql` (parámetros `automatizacion.recuperacion.activa`,
 `recuperacion.ventana_min`, `recuperacion.margen_min`); aplicada en la BD del proyecto el 2026-12-10 (respaldo
 `antes-009-20261210-121959.dump`). Evolution: [evolution-operacion.md](evolution-operacion.md).
-La tarea de mantenimiento y presupuesto (ADR-021) agrega `010_mantenimiento_presupuesto.sql` (5 parámetros); **pendiente de
-aplicar** con tu autorización: respaldo y `RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/010_mantenimiento_presupuesto.sql`.
+La tarea de mantenimiento y presupuesto (ADR-021) agrega `010_mantenimiento_presupuesto.sql` (5 parámetros y retención mínima
+de 62 días), **aplicada** el 2026-12-10 con el respaldo `antes-010-20261210-130353.dump`.
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
