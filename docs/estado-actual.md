@@ -60,8 +60,8 @@ del mes frente a los topes, validez, caché, intenciones); Sistema (PostgreSQL, 
 cola, última ejecución de cada tarea, errores recientes); tarjetas en Inicio según permisos. Consolidado diario
 (`POST /interno/tareas/consolidado`, llamado por `ap__tarea_programada`): a la hora configurada, una vez por día,
 cada suscriptor solo con sus fundos; apagado por defecto. Vista `reporting.consolidado_diario` para Power BI
-(`bi_reader` solo lee `reporting`). Migración 008 (índices, vista, plantilla del consolidado) **pendiente de aplicar**
-en la BD del proyecto. Revisión `qa-seguridad`: 0 altos, 6 medios y 10 bajos. Corregidos: el reintento manual ya no
+(`bi_reader` solo lee `reporting`). Migración 008 (índices, vista, plantilla del consolidado) aplicada en la BD del
+proyecto el 2026-12-10, con respaldo `~/respaldos/automation-platform/antes-008-20261210-113712.dump` (WSL). Revisión `qa-seguridad`: 0 altos, 6 medios y 10 bajos. Corregidos: el reintento manual ya no
 reinicia los intentos (un resultado tardío del envío anterior se rechaza) ni revive cancelados, y respeta el horario;
 el texto de los mensajes solo con `panel.cola` y auditado; un destinatario con error no deja sin consolidado al resto;
 el fallo del seguimiento vuelve a quedar como error en n8n y los tiempos máximos caben en la ejecución; la
@@ -88,7 +88,7 @@ CA-M01–M07, regresiones y 3.2); migraciones 001–008 aplicadas dos veces y CA
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 007 aplicadas (006 y 007 el 2026-12-10, con respaldo `~/respaldos/automation-platform/antes-006-007-20261210-091853.dump` en WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 008 aplicadas (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
 | Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 177 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | No instalada (fase 3.10, con autorización) |
@@ -108,8 +108,7 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
    ([workflows-n8n.md](workflows-n8n.md)).
 3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-4. Aplicar la migración 008 en la BD del proyecto (con respaldo y tu autorización), y activar el consolidado
-   (`automatizacion.consolidado.activa`) cuando quieras recibirlo.
+4. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
 5. Siguiente fase: 3.9 (IA real acotada, con costo) o 3.10 (Evolution API real), cada una con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 

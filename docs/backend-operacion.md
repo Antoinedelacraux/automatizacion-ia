@@ -28,8 +28,8 @@ en la BD del proyecto el 2026-12-10, junto con la 006. Las fotos se guardan en e
 volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
-para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; **pendiente de aplicar** en la BD del proyecto
-(con respaldo y tu autorización). La pantalla Sistema consulta `N8N_HEALTH_URL` (por defecto
+para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
+(respaldo previo `antes-008-20261210-113712.dump`). La pantalla Sistema consulta `N8N_HEALTH_URL` (por defecto
 `http://n8n:5678/healthz`) y `EVOLUTION_HEALTH_URL` (por defecto `http://evolution:8080/`); no hace falta definirlas.
 
 El contenedor monta el código en solo lectura; Apache escribe únicamente en `storage/` y `bootstrap/cache/`.
