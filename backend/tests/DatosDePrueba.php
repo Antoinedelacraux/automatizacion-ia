@@ -35,7 +35,8 @@ trait DatosDePrueba
     {
         return (int) DB::table('transporte.fundos')->insertGetId([
             'codigo' => $codigo, 'nombre' => "Fundo {$codigo}",
-            'prefijo_viaje' => 'Z'.chr(random_int(65, 90)).chr(random_int(65, 90)),
+            // prefijo único derivado del código (antes aleatorio: dos fundos de una prueba podían repetirlo)
+            'prefijo_viaje' => 'Z'.strtoupper(substr(md5($codigo), 0, 4)),
         ]);
     }
 

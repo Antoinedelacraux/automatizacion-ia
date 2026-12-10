@@ -2,6 +2,9 @@
 
 namespace App\Dominio\Cola;
 
+use App\Dominio\Auditoria\Auditor;
+use App\Dominio\DatosInvalidos;
+use App\Dominio\Notificaciones\ServicioNotificaciones;
 use App\Dominio\Parametros\ServicioParametros;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +21,16 @@ class ServicioCola
 {
     public const MODOS = ['dry_run', 'allowlist', 'live'];
 
-    public function __construct(private readonly ServicioParametros $parametros) {}
+    /** Estados que se pueden reintentar o cancelar a mano desde Mensajería (CA-M03). */
+    public const REINTENTABLES = ['fallido', 'incierto'];   // un cancelado no revive (M2, QA 3.8)
+
+    public const CANCELABLES = ['pendiente', 'reintentar', 'incierto'];
+
+    public function __construct(
+        private readonly ServicioParametros $parametros,
+        private readonly Auditor $auditor,
+        private readonly ServicioNotificaciones $notificaciones,
+    ) {}
 
     public function modo(): string
     {
@@ -186,6 +198,49 @@ class ServicioCola
                      OR (?::boolean AND NOT (m.es_prueba AND p.es_prueba)))",
             [$canal, $modo === 'allowlist'],
         );
+    }
+
+    /**
+     * Reintento manual (CA-M03) de un «fallido» o «incierto». Un «incierto» pudo haberse entregado: el panel lo advierte.
+     * Los intentos NO vuelven a cero (M1, QA 3.8): el resultado tardío del envío anterior trae otro número de intento y
+     * se rechaza; se amplía el tope. Los tipos con horario se reprograman dentro de él (RN-8.5). El modo de envío
+     * (dry_run/allowlist) se sigue aplicando al reclamar.
+     */
+    public function reintentarManual(int $id, int $actorId, ?string $ip = null): void
+    {
+        $m = DB::table('notif.mensajes_salida as m')->join('notif.tipos as t', 't.codigo', '=', 'm.tipo_codigo')
+            ->leftJoin('transporte.viajes as v', 'v.id', '=', 'm.viaje_id')->where('m.id', $id)
+            ->first(['m.intentos', 't.respeta_horario', 'v.fundo_id']);
+        $programado = $m !== null && $m->respeta_horario
+            ? $this->notificaciones->dentroDeHorario($m->fundo_id === null ? null : (int) $m->fundo_id) : DB::raw('now()');
+        $this->cambiarManual($id, self::REINTENTABLES, ['estado' => 'pendiente',
+            'max_intentos' => DB::raw('intentos + '.max(1, (int) $this->parametros->valor('cola.max_intentos'))),
+            'proximo_intento' => DB::raw('now()'), 'programado_para' => $programado, 'bloqueado_hasta' => null],
+            'mensaje.reintentar', $actorId, $ip);
+    }
+
+    /** Cancelación manual (CA-M03). Un mensaje «enviando» no se cancela: lo tiene n8n y su resultado manda. */
+    public function cancelarManual(int $id, int $actorId, ?string $ip = null): void
+    {
+        $this->cambiarManual($id, self::CANCELABLES, ['estado' => 'cancelado', 'bloqueado_hasta' => null],
+            'mensaje.cancelar', $actorId, $ip);
+    }
+
+    private function cambiarManual(int $id, array $desde, array $cambios, string $accion, int $actorId, ?string $ip): void
+    {
+        DB::transaction(function () use ($id, $desde, $cambios, $accion, $actorId, $ip) {
+            $m = DB::table('notif.mensajes_salida')->where('id', $id)->lockForUpdate()->first();
+            if ($m === null) {
+                throw new MensajeNoEncontrado("No existe el mensaje {$id}");
+            }
+            if (! in_array($m->estado, $desde, true)) {
+                throw new DatosInvalidos(['' => "El mensaje está «{$m->estado}»; ya no admite esta acción."]);
+            }
+            DB::table('notif.mensajes_salida')->where('id', $id)->update($cambios);
+            $this->auditor->registrar($accion, 'mensaje_salida', (string) $id,
+                ['estado' => $m->estado, 'intentos' => (int) $m->intentos],
+                ['estado' => $cambios['estado']], $actorId, 'panel', $ip);
+        });
     }
 
     /**

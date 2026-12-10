@@ -32,6 +32,11 @@ class Viaje extends Model
         return $this->belongsTo(Destino::class);
     }
 
+    public function conductor(): BelongsTo
+    {
+        return $this->belongsTo(Conductor::class);
+    }
+
     public function vehiculo(): BelongsTo
     {
         return $this->belongsTo(Vehiculo::class);

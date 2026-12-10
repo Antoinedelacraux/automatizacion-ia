@@ -143,3 +143,7 @@ en la reserva).
 `POST /interno/tareas/seguimiento` `{ "ejecutada_en": "2026-11-28T11:05:00-05:00" }` →
 `{ "estado": "ok", "resumen": { "a_pendiente": 2, "recordatorios": 3, "alertas": 1, "cierres": 0 } }`.
 Si la automatización está desactivada: `{ "estado": "omitida" }`.
+
+`POST /interno/tareas/consolidado` (fase 3.8, ADR-019) `{ "ejecutada_en": "…" }` →
+`{ "estado": "ok", "resumen": { "fecha": "2026-11-28", "destinatarios": 2, "mensajes": 2 } }` o
+`{ "estado": "omitida", "motivo": "automatizacion_desactivada" | "antes_de_la_hora" | "ya_enviado" | "otra_ejecucion_en_curso" }`.

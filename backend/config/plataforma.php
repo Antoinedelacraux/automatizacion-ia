@@ -19,6 +19,12 @@ return [
     'media_root' => env('MEDIA_ROOT', storage_path('app/media')),
     'media_max_mb' => (int) env('MEDIA_MAX_MB', 10),   // tamaño máximo de una foto de evidencia (ADR-008)
 
+    // URLs de salud que consulta la pantalla Sistema (red interna de Docker; sin credenciales). Evolution llega en 3.10.
+    'salud' => [
+        'n8n' => env('N8N_HEALTH_URL', 'http://n8n:5678/healthz'),
+        'evolution' => env('EVOLUTION_HEALTH_URL', 'http://evolution:8080/'),
+    ],
+
     // Prompts, schemas y respuestas simuladas de la IA (carpetas prompts/ y schemas/ del repositorio, solo lectura)
     'recursos_ia' => env('RECURSOS_IA_ROOT', '/var/www/recursos'),
 ];

@@ -10,7 +10,7 @@ solo hace integraciones y programación. Ningún workflow contiene reglas de neg
 | `ap__medio_descargar` (sub) | Llamado por `ap__wa_entrada` | Pide la imagen a Evolution (`getBase64FromMediaMessage`) y la sube a `/interno/evidencias` |
 | `ap__cola_despachar` | Cada 15 s | Reclama un lote, envía por `ap__canal_whatsapp` respetando intervalo y variación, informa cada resultado |
 | `ap__canal_whatsapp` (sub) | Llamado por el despachador | `dry_run`: no llama a Evolution, devuelve `simulado`. `allowlist`/`live`: `POST /message/sendText`. Clasifica errores en transitorios o permanentes |
-| `ap__tarea_programada` | Cada 5 min / cada hora / diario | Llama a `/interno/tareas/seguimiento` (5 min), `presupuesto` (1 h), `consolidado` (cada 15 min; el backend decide si es la hora), `mantenimiento` (03:00) |
+| `ap__tarea_programada` | Cada 5 min / cada hora / diario | Llama a `/interno/tareas/seguimiento` (5 min), `presupuesto` (1 h), `consolidado` (cada 5 min, tras el seguimiento; el backend decide si es la hora), `mantenimiento` (03:00) |
 | `ap__error_handler` | Error workflow de todos | Registra en `core.error_log` vía backend y genera `sistema.alerta` |
 | `ap__reconciliar` | Cada hora y al arrancar | Pide a Evolution los mensajes recibidos desde el último procesado y reenvía los que falten a `/interno/mensajes` (RN-0.4) |
 | `ap__salud` | Cada 5 min | Comprueba n8n, backend y estado de la instancia de Evolution; registra el resultado para el panel |
@@ -20,7 +20,7 @@ solo hace integraciones y programación. Ningún workflow contiene reglas de neg
 |---|---|---|
 | [`flows/ap__wa_entrada.sdk.js`](../workflows/flows/ap__wa_entrada.sdk.js) | Webhook → Normalizar (Code) → `/interno/mensajes` (3 intentos) → Acción siguiente (switch) → `ap__ia_interpretar` o Preparar medio → `ap__medio_descargar` | `ninguna` no sigue por ninguna rama |
 | [`flows/ap__medio_descargar.sdk.js`](../workflows/flows/ap__medio_descargar.sdk.js) | Disparador → Evolution `getBase64FromMediaMessage` → Preparar archivo (Code) → ¿Es imagen? → `/interno/evidencias` (multipart) | Credencial nueva `Evolution API` (header `apikey`); necesita Evolution (fase 5) |
-| [`flows/ap__tarea_programada.sdk.js`](../workflows/flows/ap__tarea_programada.sdk.js) | Cada 5 min → `/interno/tareas/seguimiento` | Presupuesto, consolidado y mantenimiento en sus fases |
+| [`flows/ap__tarea_programada.sdk.js`](../workflows/flows/ap__tarea_programada.sdk.js) | Cada 5 min → `/interno/tareas/seguimiento` → `/interno/tareas/consolidado` (el backend decide si ya es la hora; ADR-019) | Presupuesto y mantenimiento en sus fases |
 | [`flows/ap__ia_interpretar.sdk.js`](../workflows/flows/ap__ia_interpretar.sdk.js) | Disparador → Simular → `/interno/ia/resultado` → ¿reintento? → Simular → resultado | Solo `mock`: sin nodo ni credencial de Anthropic (fase 3.9) |
 | [`flows/ap__cola_despachar.sdk.js`](../workflows/flows/ap__cola_despachar.sdk.js) | Cada 15 s → reclamar → Simular envíos → resultado `simulado` | Solo `dry_run`: sin nodo de Evolution (fases 3.8 y 3.10) |
 | [`core/ap__error_handler.sdk.js`](../workflows/core/ap__error_handler.sdk.js) | Error Trigger → Mapear → `/interno/errores` | Asignar como «Error workflow» de cada `ap__` |

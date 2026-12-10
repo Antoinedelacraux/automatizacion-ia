@@ -44,3 +44,4 @@
 | 016 | [Editor de plantillas en el panel](adr/016-editor-de-plantillas.md) | Aceptada |
 | 017 | [Ejecutor de operaciones, conversaciones y correcciones desde el panel](adr/017-ejecutor-de-operaciones.md) | Aceptada |
 | 018 | [Llegadas con fotos, seguimiento programado y regularización](adr/018-llegadas-y-seguimiento.md) | Aceptada |
+| 019 | [Monitor, mensajería y consolidado diario](adr/019-monitor-y-reportes.md) | Aceptada |

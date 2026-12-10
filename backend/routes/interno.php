@@ -17,3 +17,4 @@ Route::post('/ia/resultado', [MensajesController::class, 'resultadoIA']);
 Route::post('/errores', ErroresController::class);
 Route::post('/evidencias', EvidenciasController::class);
 Route::post('/tareas/seguimiento', [TareasController::class, 'seguimiento']);
+Route::post('/tareas/consolidado', [TareasController::class, 'consolidado']);

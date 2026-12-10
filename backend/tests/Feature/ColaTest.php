@@ -160,7 +160,7 @@ class ColaTest extends TestCase
         $idReal = $this->encolar($real, $this->crearIdentidad($real), false);
 
         // sin el paso de cancelación: simula un mensaje que llega entre la cancelación y la reserva
-        $cola = new class(app(\App\Dominio\Parametros\ServicioParametros::class)) extends ServicioCola
+        $cola = new class(app(\App\Dominio\Parametros\ServicioParametros::class), app(\App\Dominio\Auditoria\Auditor::class), app(\App\Dominio\Notificaciones\ServicioNotificaciones::class)) extends ServicioCola
         {
             protected function cancelarNoEntregables(string $canal, string $modo): void {}
         };

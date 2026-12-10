@@ -27,6 +27,11 @@ cierre automático, variables del acuse y el disparador de versión que ignora l
 en la BD del proyecto el 2026-12-10, junto con la 006. Las fotos se guardan en el
 volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 
+La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
+para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; **pendiente de aplicar** en la BD del proyecto
+(con respaldo y tu autorización). La pantalla Sistema consulta `N8N_HEALTH_URL` (por defecto
+`http://n8n:5678/healthz`) y `EVOLUTION_HEALTH_URL` (por defecto `http://evolution:8080/`); no hace falta definirlas.
+
 El contenedor monta el código en solo lectura; Apache escribe únicamente en `storage/` y `bootstrap/cache/`.
 `scripts/app.sh` crea el volumen `automation-platform_app_vendor` antes que Compose, así que Compose avisará de que
 el volumen ya existía: es esperado.
@@ -52,7 +57,7 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Permisos\EvaluadorPermisos` | Denegar explícito > permitir explícito > rol; alcance por fundo; persona activa y rol vigente | CA-K02 |
 | `Parametros\ServicioParametros` | Resolución ruta → destino → fundo → global → defecto; validación de tipo, rango y alcance; auditoría | CA-K08 |
 | `Plantillas\MotorPlantillas` / `ServicioPlantillas` | Mustache sin escape HTML; validación contra `notif.variables`; borrador → publicada → archivada; restaurar; vista previa (ejemplo o viaje visible); plantillas por rol; envío de prueba por la cola; permisos `panel.plantillas.*` | CA-K03, CA-K04, CA-T01–T08 |
-| `Cola\ServicioCola` | Reserva con `FOR UPDATE SKIP LOCKED`; reintentos 30 s / 2 min / 10 min; incierto al vencer la reserva; allowlist | CA-K05–K07, K09 |
+| `Cola\ServicioCola` | Reserva con `FOR UPDATE SKIP LOCKED`; reintentos 30 s / 2 min / 10 min; incierto al vencer la reserva; allowlist; reintento y cancelación manual auditados (3.8) | CA-K05–K07, K09, M03 |
 | `Auditoria\Auditor` | Registro en `core.audit_log` | todas |
 | `Texto\Normalizador`, `Interpretacion\ParserSalida` | Parser determinista del formato estándar con errores leves (etiquetas con hasta 2 errores, `8.59`, `F9J 813`, emojis, totales) | `ParserSalidaTest`, CA-S01, S02, S07 |
 | `Interpretacion\ValidadorInterpretacion` / `Evidencia` | Estructura del contrato C5 y verificación de evidencia de cada valor (RN-9.4) | CA-S08 |
@@ -66,6 +71,8 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Entrada\FlujoOperaciones` / `Interpretacion\ParserOperaciones` | Conversaciones `elegir_viaje`, `faltan_datos` y `confirmar_operaciones` sin IA; `CORREGIR …` / `CANCELAR …` | CA-N03, N09, N17 |
 | `Llegadas\ServicioLlegadas` | Fotos de llegada (RN-5): validación por contenido, SHA-256, guardado fuera de lo público, asociación (1 viaje, elección, adicional, tardía, sin asignar), hora de envío y confiabilidad; regularización (RN-7); permiso para ver fotos ([ADR-018](adr/018-llegadas-y-seguimiento.md)) | CA-L01–L10 |
 | `Llegadas\ServicioSeguimiento` | Tarea cada 5 min (RN-6): LLEGADA_PENDIENTE, recordatorios, alerta, cierre; parámetros por ruta → destino → fundo; candado y `SKIP LOCKED`; idempotente | CA-G01–G09 |
+| `Reportes\ServicioConsolidado` | Consolidado diario (CA-M06): desde `consolidado.hora` (Lima), una vez por día (ejecución `ok` con la fecha, candado, `dedupe_key`), cifras de `reporting.consolidado_diario`, solo fundos con permiso por suscriptor ([ADR-019](adr/019-monitor-y-reportes.md)) | CA-M06 |
+| `Reportes\ServicioMonitor` | Cifras de Inicio, consumo de IA del día y del mes frente a los topes, servicios (sondeo HTTP de 2 s), cola, tareas y errores recientes | CA-M04, M05 |
 | `Personas\ServicioPersonas` | Alta y edición de personas con números, roles, permisos especiales y suscripciones en una transacción; RN-10 (sin autoasignación, solo se concede lo que se tiene, siempre un administrador activo); al desactivar cancela envíos pendientes y conversaciones; actividad | CA-P03–P06, P09, P11 |
 | `Permisos\ServicioMatriz` | Matriz rol × permiso (requiere `panel.permisos` y `panel.roles.admin`; ADMIN inmutable) y permisos efectivos | CA-P07 |
 | `Catalogos\ServicioCatalogos` | Fundos, destinos, rutas, variedades, vehículos y conductores: normalización, unicidad de código y alias, auditoría; sin borrado | CA-P02 |
@@ -78,7 +85,12 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | Fundos, destinos, rutas, variedades, vehículos, conductores | `/fundos`, `/destinos`, `/rutas`, `/variedades`, `/vehiculos`, `/conductores` | `panel.catalogos` |
 | Parámetros | `/parametros` | `panel.parametros` |
 | Plantillas | `/plantillas` | cualquiera de `panel.plantillas.editar`, `.publicar`, `.prueba` (cada acción exige el suyo) |
-| Viajes (fases 3.6 y 3.7) | `/viajes`, `/viajes/{id}/corregir` | lista: `viaje.ver`, `viaje.corregir`, `viaje.cancelar` o `viaje.regularizar` sobre el fundo; corregir datos y lotes: `viaje.corregir`; cancelar: `viaje.cancelar`; regularizar llegada: `viaje.regularizar`; pestaña de fotos: `evidencia.ver` |
+| Inicio (fase 3.8) | `/` | tarjetas según el permiso de cada pantalla de detalle |
+| Mensajería (fase 3.8) | `/mensajeria` | ver: `panel.cola` o `panel.monitor` global; reintentar o cancelar: `panel.cola` (auditado) |
+| Mensajes recibidos (fase 3.8) | `/mensajes-recibidos` | `panel.monitor` global; sin teléfonos ni payload crudo |
+| IA (fase 3.8) | `/ia` | `panel.ia` |
+| Sistema (fase 3.8) | `/sistema` | `panel.monitor` global |
+| Viajes y monitor (fases 3.6–3.8) | `/viajes`, `/viajes/{id}/corregir` | filtros, pestañas por estado y exportación CSV (auditada); lista: `viaje.ver`, `viaje.corregir`, `viaje.cancelar` o `viaje.regularizar` sobre el fundo; corregir datos y lotes: `viaje.corregir`; cancelar: `viaje.cancelar`; regularizar llegada: `viaje.regularizar`; pestaña de fotos: `evidencia.ver` |
 | Fotos sin asignar (fase 3.7) | `/fotos-sin-asignar` | `evidencia.asignar` con alcance global; descartar con motivo (auditado) |
 | Foto de evidencia (fase 3.7) | `/evidencias/{id}` | sesión del panel; `evidencia.ver` sobre el fundo del viaje (o `viaje.regularizar` para una foto candidata); cada consulta auditada |
 
@@ -98,6 +110,7 @@ validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middlewa
 | `POST /interno/errores` | `{workflow, nodo?, mensaje, ejecucion_id}` desde `ap__error_handler` → `core.error_log` y una `sistema.alerta` por ejecución |
 | `POST /interno/evidencias` | Multipart (C8): `inbound_message_id`, `mime`, `archivo`. 422 si el archivo no es una imagen válida o el mensaje no espera medio; idempotente por mensaje y por SHA-256 |
 | `POST /interno/tareas/seguimiento` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, resumen}`; usa el reloj del backend |
+| `POST /interno/tareas/consolidado` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, motivo?, resumen?}`; envía el consolidado una vez al día desde la hora configurada |
 | `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
 
 Desde n8n la URL base es `http://app:8080/interno`. El contenedor monta `prompts/` y `schemas/` en solo lectura en

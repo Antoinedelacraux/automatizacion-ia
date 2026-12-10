@@ -3,7 +3,8 @@
 Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.7 — Llegadas y seguimiento: implementada (2026-12-10).** La 3.6 (operaciones) quedó en el commit 57bd64e, la 3.5
+**3.8 — Monitor y reportes: implementada (2026-12-10).** La 3.7 (llegadas y seguimiento) quedó en el commit
+c581ed9, la 3.6 (operaciones) en 57bd64e, la 3.5
 (plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
 implementada y sigue pendiente de crear sus 4 workflows en n8n (no había MCP de n8n conectado). 3.0, 3.1 y 3.2 se
 completaron el mismo día.
@@ -51,6 +52,24 @@ inactivo bien cerrados; envío con reloj adelantado no deja la llegada en el fut
 versión del formulario (bloqueo y estado lo cubren), sin acuse para la misma foto reenviada, y el disparador de la
 007 sube la versión en viajes ya llegados (sentido seguro).
 
+Monitor y reportes (3.8, [ADR-019](adr/019-monitor-y-reportes.md)): la pantalla Viajes es el monitor (filtros por
+placa, conductor, fundo, destino, estado y fechas; pestañas por estado con conteos; exportación CSV auditada, con
+`panel.monitor` sobre el fundo y sin fórmulas); filtros por debajo de 2 s con 50 000 viajes. Mensajería (cola por
+estado; reintentar y cancelar con `panel.cola`, auditados) y mensajes recibidos sin teléfonos; IA (gasto del día y
+del mes frente a los topes, validez, caché, intenciones); Sistema (PostgreSQL, n8n y Evolution con sondeo de 2 s,
+cola, última ejecución de cada tarea, errores recientes); tarjetas en Inicio según permisos. Consolidado diario
+(`POST /interno/tareas/consolidado`, llamado por `ap__tarea_programada`): a la hora configurada, una vez por día,
+cada suscriptor solo con sus fundos; apagado por defecto. Vista `reporting.consolidado_diario` para Power BI
+(`bi_reader` solo lee `reporting`). Migración 008 (índices, vista, plantilla del consolidado) **pendiente de aplicar**
+en la BD del proyecto. Revisión `qa-seguridad`: 0 altos, 6 medios y 10 bajos. Corregidos: el reintento manual ya no
+reinicia los intentos (un resultado tardío del envío anterior se rechaza) ni revive cancelados, y respeta el horario;
+el texto de los mensajes solo con `panel.cola` y auditado; un destinatario con error no deja sin consolidado al resto;
+el fallo del seguimiento vuelve a quedar como error en n8n y los tiempos máximos caben en la ejecución; la
+exportación exige `panel.monitor`; números largos ocultos en errores; índice duplicado y UPDATE de plantillas
+acotados; Inicio sin cálculos de más; sondeo sin redirecciones; las pruebas no salen a la red. Aceptados (ADR-019):
+el consolidado de un día que no salió antes de medianoche no se recupera, la hora del consolidado debe caer dentro
+del horario de envío, la 008 no reescribe una plantilla general ya editada, las pestañas no reflejan los filtros.
+
 Todo se guarda con los servicios de `app/Dominio` (RN-10: sin autoasignación, solo se concede lo que se tiene, siempre
 un administrador activo; auditoría antes/después). Login con bloqueo por cuenta tras 5 intentos fallidos.
 
@@ -61,8 +80,8 @@ suscriptores con permiso. Los mensajes libres van a la IA **simulada** (respuest
 con verificación de evidencia: un valor que no está en el texto nunca llega a la BD.
 Desde la 3.6 también corrige y cancela viajes (por WhatsApp y desde el panel) con las mismas reglas, y desde la 3.7
 registra llegadas con fotos y hace el seguimiento y el cierre automático.
-Pruebas: backend 158/158, 1247 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–T08, CA-N01–N19, CA-L01–L10, CA-G01–G09,
-regresiones y 3.2); migraciones 001–007 aplicadas dos veces y CA-B OK en BD desechable; workflows 9/9 con Node
+Pruebas: backend 177/177, 1421 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–T08, CA-N01–N19, CA-L01–L10, CA-G01–G09,
+CA-M01–M07, regresiones y 3.2); migraciones 001–008 aplicadas dos veces y CA-B OK en BD desechable; workflows 9/9 con Node
 (normalización de Evolution y CA-S12).
 
 ## Entorno
@@ -71,7 +90,7 @@ regresiones y 3.2); migraciones 001–007 aplicadas dos veces y CA-B OK en BD de
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
 | PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 007 aplicadas (006 y 007 el 2026-12-10, con respaldo `~/respaldos/automation-platform/antes-006-007-20261210-091853.dump` en WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
-| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 158 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 177 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | No instalada (fase 3.10, con autorización) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
@@ -89,7 +108,9 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
    ([workflows-n8n.md](workflows-n8n.md)).
 3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-4. Siguiente fase: 3.8 (monitor y reportes), con tu autorización; luego 3.9 y 3.10.
+4. Aplicar la migración 008 en la BD del proyecto (con respaldo y tu autorización), y activar el consolidado
+   (`automatizacion.consolidado.activa`) cuando quieras recibirlo.
+5. Siguiente fase: 3.9 (IA real acotada, con costo) o 3.10 (Evolution API real), cada una con tu autorización.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos

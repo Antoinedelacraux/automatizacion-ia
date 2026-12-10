@@ -99,8 +99,8 @@ class ServicioNotificaciones
         return $insertados > 0;
     }
 
-    /** RN-8.5: fuera del horario se programa para el inicio del siguiente. */
-    private function dentroDeHorario(?int $fundoId): string
+    /** RN-8.5: fuera del horario se programa para el inicio del siguiente (también lo usa el reintento manual). */
+    public function dentroDeHorario(?int $fundoId): string
     {
         $h = (array) $this->parametros->valor('notificaciones.horario', $fundoId);
         $ahora = CarbonImmutable::now('America/Lima');

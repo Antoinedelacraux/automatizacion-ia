@@ -29,7 +29,7 @@ class AdminPanelProvider extends PanelProvider
             ->path('')                                   // el panel ocupa la raíz: http://127.0.0.1:8090/
             ->brandName('Control de camiones')
             ->login(Ingreso::class)                      // bloqueo por cuenta tras 5 intentos fallidos (CA-P01)
-            ->navigationGroups(['Personas y permisos', 'Catálogos', 'Configuración'])
+            ->navigationGroups(['Operación', 'Monitoreo', 'Personas y permisos', 'Catálogos', 'Configuración'])
             ->colors([
                 'primary' => Color::Emerald,
             ])
