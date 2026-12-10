@@ -48,7 +48,7 @@ ficticios; los valores entre paréntesis son parámetros editables desde el pane
 | RN-3.9 | Cambiar el fundo exige permiso sobre ambos fundos; el código del viaje no cambia |
 | RN-3.10 | Solo se editan viajes no cancelados y dentro de la ventana de corrección (48 h); fuera de ella, solo desde el panel con `viaje.corregir` |
 | RN-3.11 | Permiso: `viaje.corregir` sobre el fundo del viaje (P4: cualquier registrador del fundo puede corregir) |
-| RN-3.12 | Confirmación previa si la interpretación vino de la IA, si hay varias operaciones o si alguna es destructiva (`operaciones.confirmar`); **siempre** para `ajustar_cantidad_lote` (no es idempotente). Se resuelve con "SÍ"/"NO" sin IA; la operación pasa de `esperando_confirmacion` a `aplicada` con una actualización condicional, así un "SÍ" doble no aplica dos veces |
+| RN-3.12 | Confirmación previa si la interpretación vino de la IA (también para un **registro de salida**: se muestra lo entendido y se espera «SÍ», ADR-022), si hay varias operaciones o si alguna es destructiva (`operaciones.confirmar`); **siempre** para `ajustar_cantidad_lote` (no es idempotente). Se resuelve con "SÍ"/"NO" sin IA; la operación pasa de `esperando_confirmacion` a `aplicada` con una actualización condicional, así un "SÍ" doble no aplica dos veces |
 | RN-3.13 | Todo o nada; si la versión del viaje cambió desde la propuesta, se rechaza con `conflicto` y se vuelve a mostrar el estado actual |
 | RN-3.14 | Una fila de historial por campo; totales recalculados; una notificación de corrección por suscriptor con todos los cambios juntos |
 | RN-3.15 | Cancelar exige `viaje.cancelar`, motivo y confirmación; solo desde `EN_TRANSITO` o `LLEGADA_PENDIENTE` |

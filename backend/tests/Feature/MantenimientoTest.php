@@ -162,7 +162,7 @@ class MantenimientoTest extends TestCase
         $this->assertStringContainsString('venció', $aviso->cuerpo);
         $origen = DB::table('core.inbound_messages')->where('id', $m)->first();
         $this->assertSame('procesado', $origen->estado, 'el mensaje que abrió la conversación se cierra');
-        $this->assertSame('conversacion_expirada', json_decode($origen->resultado, true)['motivo']);
+        $this->assertSame('expirada', json_decode($origen->resultado, true)['conversacion']);
 
         app(ServicioMantenimiento::class)->ejecutar();
         $this->assertSame(1, $this->bandeja($this->registrador)->where('referencia', "conversacion:{$vencida}:expirada")->count());

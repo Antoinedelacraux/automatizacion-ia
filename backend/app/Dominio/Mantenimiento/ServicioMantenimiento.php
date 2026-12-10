@@ -2,6 +2,7 @@
 
 namespace App\Dominio\Mantenimiento;
 
+use App\Dominio\Entrada\ServicioEntrada;
 use App\Dominio\Llegadas\ServicioLlegadas;
 use App\Dominio\Notificaciones\ServicioNotificaciones;
 use App\Dominio\Operaciones\ServicioOperaciones;
@@ -116,9 +117,7 @@ class ServicioMantenimiento
         if ($c === null) {
             return 0;   // la persona respondió o la cerró otra corrida
         }
-        DB::table('core.inbound_messages')->where('id', $c->mensaje_id)->where('estado', 'esperando_respuesta')
-            ->update(['estado' => 'procesado',
-                'resultado' => DB::raw("coalesce(resultado, '{}'::jsonb) || '{\"motivo\": \"conversacion_expirada\"}'::jsonb")]);
+        ServicioEntrada::cerrarOrigen((int) $c->mensaje_id, 'expirada');
         $identidad = DB::table('core.inbound_messages as m')
             ->join('iam.identidades as i', function ($j) {
                 $j->on('i.canal', '=', 'm.canal')->on('i.identificador', '=', 'm.remitente_id');

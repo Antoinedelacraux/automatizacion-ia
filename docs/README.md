@@ -48,3 +48,4 @@
 | 019 | [Monitor, mensajería y consolidado diario](adr/019-monitor-y-reportes.md) | Aceptada |
 | 020 | [Evolution API real: versión, instancia, webhook y recuperación](adr/020-evolution-api-real.md) | Aceptada |
 | 021 | [Tareas de mantenimiento y de presupuesto de la IA](adr/021-mantenimiento-y-presupuesto.md) | Aceptada |
+| 022 | [Confirmación de los registros de salida interpretados por la IA](adr/022-confirmar-registro-ia.md) | Aceptada |

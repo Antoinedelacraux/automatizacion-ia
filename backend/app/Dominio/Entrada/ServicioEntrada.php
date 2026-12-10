@@ -12,6 +12,7 @@ use App\Dominio\Parametros\ServicioParametros;
 use App\Dominio\Texto\Normalizador;
 use App\Dominio\Viajes\NormalizadorSalida;
 use App\Dominio\Viajes\ServicioRegistro;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -164,8 +165,12 @@ class ServicioEntrada
         $this->estado($id, 'procesando');
 
         // RN-4.2: primero se cierran las conversaciones vencidas de la persona
-        DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)->where('estado', 'abierta')
-            ->where('expira_en', '<', DB::raw('now()'))->update(['estado' => 'expirada']);
+        $vencidas = DB::select("UPDATE core.conversaciones SET estado = 'expirada'
+                                 WHERE persona_id = ? AND estado = 'abierta' AND expira_en < now() RETURNING mensaje_id",
+            [$remitente->persona_id]);
+        foreach ($vencidas as $v) {
+            self::cerrarOrigen((int) $v->mensaje_id, 'expirada');
+        }
         $this->operaciones->expirarPendientes((int) $remitente->persona_id);
         $this->llegadas->liberarElecciones((int) $remitente->persona_id);
         $conversacion = DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)
@@ -176,7 +181,10 @@ class ServicioEntrada
         $ventana = $conversacion === null ? (int) $this->parametros->valor('inbound.dedupe_ventana_min') : 0;
         $anterior = DB::table('core.inbound_messages')
             ->where('persona_id', $remitente->persona_id)->where('contenido_hash', $msg->contenido_hash)
-            ->where('id', '<', $id)->whereNotIn('estado', ['no_autorizado', 'error'])
+            // un «duplicado» no cuenta por sí mismo: decide el estado de su original
+            ->where('id', '<', $id)->whereNotIn('estado', ['no_autorizado', 'error', 'duplicado'])
+            // ADR-022: lo que la persona descartó o dejó vencer se puede volver a enviar
+            ->whereRaw("coalesce(resultado->>'conversacion', '') NOT IN ('descartado', 'expirada', 'reemplazado', 'cancelada')")
             ->where('recibido_en', '>=', DB::raw("now() - make_interval(mins => {$ventana})"))
             ->orderByDesc('id')->first(['id']);
         // con una conversación abierta, el reenvío del mensaje que la abrió también es duplicado (CA-N19)
@@ -212,6 +220,20 @@ class ServicioEntrada
             $conversacion = null;
         }
 
+        // ADR-022: «SÍ»/«NO» responden la confirmación de un registro; cualquier otra cosa es un mensaje nuevo
+        if ($conversacion !== null && $conversacion->tipo === 'confirmar_registro') {
+            if (ParserOperaciones::esSi((string) $msg->texto) || ParserOperaciones::esNo((string) $msg->texto)) {
+                return $this->responderConfirmacion($msg, $remitente, $conversacion, json_decode($conversacion->contexto, true));
+            }
+            DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['estado' => 'cancelada']);
+            self::cerrarOrigen((int) $conversacion->mensaje_id, 'reemplazado');
+            $placa = json_decode($conversacion->contexto, true)['placa'] ?? '';
+            $this->notificaciones->alActor('operacion.resultado', (int) $remitente->persona_id, (int) $remitente->identidad_id,
+                "mensaje:{$msg->id}:confirmacion_anulada", ['resultado' =>
+                    "No registré la salida{$this->dePlaca($placa)} que esperaba tu SÍ; ahora atiendo tu mensaje nuevo.", 'codigo_viaje' => '']);
+            $conversacion = null;
+        }
+
         $interpretacion = $this->parser->interpretar($msg->texto);
 
         if ($conversacion !== null) {
@@ -239,6 +261,7 @@ class ServicioEntrada
                 $this->flujo->abandonar($msg, $remitente, $conversacion);
             } else {
                 DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['estado' => 'cancelada']);
+                self::cerrarOrigen((int) $conversacion->mensaje_id, 'cancelada');
             }
             $interpretacion = $esRegistroNuevo ? $interpretacion : null;
         }
@@ -259,7 +282,7 @@ class ServicioEntrada
         // RN-4.3: «sí», «no» o un número sin nada pendiente: se responde sin IA
         if (ParserOperaciones::esSi($msg->texto) || ParserOperaciones::esNo($msg->texto) || ParserOperaciones::opcion($msg->texto) !== null) {
             $this->responder($msg, $remitente, 'operacion.resultado', ['resultado' =>
-                'No tienes ninguna pregunta ni confirmación pendiente (pudo vencer). Envía de nuevo la corrección si aún hace falta.', 'codigo_viaje' => '']);
+                'No tienes ninguna pregunta ni confirmación pendiente (pudo vencer). Envía de nuevo tu mensaje si aún hace falta.', 'codigo_viaje' => '']);
             $this->estado($id, 'procesado', ['motivo' => 'sin_conversacion'], 'confirmacion', 'parser');
 
             return $this->accion($id, 'ninguna', 'sin_conversacion');
@@ -316,10 +339,18 @@ class ServicioEntrada
         if ($n['registro'] === null) {
             return $this->preguntarFaltantes($msg, $remitente, $salida, $n['faltantes'], $por, $conversacion);
         }
+        // RN-3.12: un registro interpretado por la IA se confirma con «SÍ» antes de crear el viaje (ADR-022)
+        $confirmado = $conversacion !== null && $conversacion->tipo === 'confirmar_registro';
+        if (! $confirmado && $this->requiereConfirmacion($por)) {
+            return $this->pedirConfirmacion($msg, $remitente, $salida, $n['registro'], $n['advertencias'], $por, $conversacion);
+        }
 
         $origenId = $conversacion !== null ? (int) $conversacion->mensaje_id : $id;
+        // B1 (QA ADR-022): el texto del viaje guarda el original y todas las respuestas que aportaron datos
+        $respuestas = $conversacion !== null ? (json_decode($conversacion->contexto, true)['respuestas'] ?? []) : [];
         $origenTexto = $conversacion !== null
-            ? DB::table('core.inbound_messages')->where('id', $origenId)->value('texto')."\n— respuesta —\n".$msg->texto
+            ? implode("\n— respuesta —\n", [DB::table('core.inbound_messages')->where('id', $origenId)->value('texto'),
+                ...$respuestas, $msg->texto])
             : $msg->texto;
         $r = $this->registro->registrar($n['registro'], [
             'persona_id' => $remitente->persona_id, 'identidad_id' => $remitente->identidad_id,
@@ -328,6 +359,7 @@ class ServicioEntrada
 
         if ($conversacion !== null) {
             DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['estado' => 'resuelta']);
+            self::cerrarOrigen($origenId, $r['resultado']);
         }
         if ($r['resultado'] === 'duplicado') {
             $this->responder($msg, $remitente, 'operacion.resultado',
@@ -335,7 +367,9 @@ class ServicioEntrada
         } elseif ($r['resultado'] === 'rechazada') {
             $this->responder($msg, $remitente, 'operacion.resultado', ['resultado' => '❌ '.$r['errores'][0]['detalle']]);
         }
-        $this->estado($id, 'procesado', $r, 'registro_salida', $por);
+        // B2: el «SÍ» es una confirmación resuelta por el parser, no un mensaje interpretado por la IA
+        $confirmacion = $confirmado && $origenId !== $id;
+        $this->estado($id, 'procesado', $r, $confirmacion ? 'confirmacion' : 'registro_salida', $confirmacion ? 'parser' : $por);
 
         return $this->accion($id, 'ninguna', $r['resultado']);
     }
@@ -343,27 +377,122 @@ class ServicioEntrada
     private function preguntarFaltantes(object $msg, object $remitente, array $salida, array $faltantes, string $por, ?object $conversacion): array
     {
         $pregunta = NormalizadorSalida::pregunta($faltantes);
-        $contexto = json_encode(['salida' => $salida, 'faltantes' => $faltantes, 'interpretado_por' => $por], JSON_UNESCAPED_UNICODE);
+        $aviso = $this->abrirConversacion($msg, $remitente, $conversacion, 'faltan_datos',
+            ['salida' => $salida, 'faltantes' => $faltantes, 'interpretado_por' => $por], $pregunta);
+        $this->responder($msg, $remitente, 'conversacion.pregunta', ['pregunta' => $aviso.$pregunta, 'opciones' => []]);
+        $this->estadoPregunta($msg, $conversacion, ['faltantes' => $faltantes], 'registro_salida', $por);
+
+        return $this->accion((int) $msg->id, 'ninguna', 'pregunta');
+    }
+
+    /** RN-3.12 con operaciones.confirmar: «siempre» confirma todo registro; «solo_destructiva», ninguno; si no, los de la IA. */
+    private function requiereConfirmacion(string $por): bool
+    {
+        return match ((string) $this->parametros->valor('operaciones.confirmar')) {
+            'siempre' => true,
+            'solo_destructiva' => false,
+            default => $por === 'ia',
+        };
+    }
+
+    /** Muestra lo que se entendió y espera «SÍ»/«NO» (sin IA). Se guarda el borrador, no el viaje. */
+    private function pedirConfirmacion(object $msg, object $remitente, array $salida, array $registro, array $advertencias, string $por, ?object $conversacion): array
+    {
+        $pregunta = self::resumen($registro, $advertencias)."\n\n¿La registro? Responde SÍ o NO. Si algo está mal, envía el mensaje corregido.";
+        $aviso = $this->abrirConversacion($msg, $remitente, $conversacion, 'confirmar_registro',
+            ['salida' => $salida, 'interpretado_por' => $por, 'placa' => $registro['placa_display']], $pregunta);
+        $this->responder($msg, $remitente, 'conversacion.pregunta', ['pregunta' => $aviso.$pregunta, 'opciones' => []]);
+        $this->estadoPregunta($msg, $conversacion, ['motivo' => 'confirmacion'], 'registro_salida', $por);
+
+        return $this->accion((int) $msg->id, 'ninguna', 'confirmacion');
+    }
+
+    /** Resumen del registro para confirmarlo (sin IA, con los valores ya normalizados contra los catálogos). */
+    public static function resumen(array $r, array $advertencias = []): string
+    {
+        $salida = CarbonImmutable::parse($r['fecha_salida'])->setTimezone('America/Lima');
+        $lineas = ['Entendí esta salida:',
+            "Placa {$r['placa_display']}".($r['marca'] ? " ({$r['marca']})" : ''),
+            "Conductor {$r['conductor']}, licencia {$r['licencia']}",
+            "{$r['fundo']} → {$r['destino']}, {$salida->format('d/m/Y H:i')}"];
+        $jabas = 0;
+        $parihuelas = 0;
+        foreach ($r['lotes'] as $l) {
+            $lineas[] = "Lote {$l['lote']} {$l['variedad']}: {$l['jabas']} jabas, {$l['parihuelas']} parihuelas";
+            $jabas += (int) $l['jabas'];
+            $parihuelas += (int) $l['parihuelas'];
+        }
+        $lineas[] = "Total: {$jabas} jabas, {$parihuelas} parihuelas".($r['ganchos'] ? ", {$r['ganchos']} ganchos" : '')
+            .($r['cobertores'] ? ", {$r['cobertores']} cobertores" : '');
+        foreach ($advertencias as $a) {
+            $lineas[] = '⚠ '.(is_array($a) ? ($a['detalle'] ?? json_encode($a, JSON_UNESCAPED_UNICODE)) : $a);
+        }
+
+        return implode("\n", $lineas);
+    }
+
+    /**
+     * Abre (o actualiza) la única conversación abierta de la persona (RN-4.1). Devuelve el aviso que antecede a la
+     * pregunta cuando se dejó sin efecto otra conversación (M2, QA ADR-022), o ''.
+     */
+    private function abrirConversacion(object $msg, object $remitente, ?object $conversacion, string $tipo, array $contexto, string $pregunta): string
+    {
         $expira = DB::raw("now() + make_interval(mins => ".(int) $this->parametros->valor('conversacion.ttl_min').')');
 
         if ($conversacion !== null) {
-            DB::table('core.conversaciones')->where('id', $conversacion->id)
-                ->update(['contexto' => $contexto, 'pregunta' => $pregunta, 'expira_en' => $expira]);
-        } else {
-            // RN-4.1: una sola conversación abierta por persona; la más nueva reemplaza a la anterior (p. ej. si la
-            // respuesta de la IA llega después de que otro mensaje abrió una conversación)
-            $this->operaciones->descartarAbiertas((int) $remitente->persona_id);   // M5 (QA 3.6)
-            DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)->where('estado', 'abierta')
-                ->update(['estado' => 'cancelada']);
-            DB::table('core.conversaciones')->insert([
-                'persona_id' => $remitente->persona_id, 'tipo' => 'faltan_datos', 'contexto' => $contexto,
-                'pregunta' => $pregunta, 'mensaje_id' => $msg->id, 'expira_en' => $expira,
-            ]);
-        }
-        $this->responder($msg, $remitente, 'conversacion.pregunta', ['pregunta' => $pregunta, 'opciones' => []]);
-        $this->estado((int) $msg->id, 'esperando_respuesta', ['faltantes' => $faltantes], 'registro_salida', $por);
+            // B1: se acumulan las respuestas que aportaron datos, para el texto del viaje
+            $contexto['respuestas'] = [...(json_decode($conversacion->contexto, true)['respuestas'] ?? []), (string) $msg->texto];
+            DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['tipo' => $tipo,
+                'contexto' => json_encode($contexto, JSON_UNESCAPED_UNICODE), 'pregunta' => $pregunta, 'expira_en' => $expira]);
 
-        return $this->accion((int) $msg->id, 'ninguna', 'pregunta');
+            return '';
+        }
+        // RN-4.1: una sola conversación abierta por persona; la más nueva reemplaza a la anterior (p. ej. si la
+        // respuesta de la IA llega después de que otro mensaje abrió una conversación) y se le dice a la persona
+        $anteriores = DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)->where('estado', 'abierta')
+            ->lockForUpdate()->get(['id', 'mensaje_id', 'tipo', 'contexto']);
+        $this->operaciones->descartarAbiertas((int) $remitente->persona_id);   // M5 (QA 3.6)
+        DB::table('core.conversaciones')->whereIn('id', $anteriores->pluck('id'))->update(['estado' => 'cancelada']);
+        foreach ($anteriores as $a) {
+            self::cerrarOrigen((int) $a->mensaje_id, 'reemplazado');
+        }
+        DB::table('core.conversaciones')->insert([
+            'persona_id' => $remitente->persona_id, 'tipo' => $tipo, 'contexto' => json_encode($contexto, JSON_UNESCAPED_UNICODE),
+            'pregunta' => $pregunta, 'mensaje_id' => $msg->id, 'expira_en' => $expira,
+        ]);
+        if ($anteriores->isEmpty()) {
+            return '';
+        }
+        $a = $anteriores->first();
+        $placa = $a->tipo === 'confirmar_registro' ? (json_decode($a->contexto, true)['placa'] ?? '') : '';
+
+        return $a->tipo === 'confirmar_registro'
+            ? "No registré la salida{$this->dePlaca($placa)} que esperaba tu SÍ (vuelve a enviarla si aún hace falta).\n\n"
+            : "Dejé sin efecto lo que tenías pendiente (vuelve a enviarlo si aún lo necesitas).\n\n";
+    }
+
+    private function dePlaca(string $placa): string
+    {
+        return $placa === '' ? '' : " de la placa {$placa}";
+    }
+
+    /** El mensaje que abre una conversación espera la respuesta; una respuesta intermedia queda procesada (M3). */
+    private function estadoPregunta(object $msg, ?object $conversacion, array $resultado, string $intencion, string $por): void
+    {
+        $abre = $conversacion === null || (int) $conversacion->mensaje_id === (int) $msg->id;
+        $this->estado((int) $msg->id, $abre ? 'esperando_respuesta' : 'procesado',
+            $abre ? $resultado : $resultado + ['motivo' => 'respuesta_parcial'], $abre ? $intencion : 'respuesta', $abre ? $por : 'parser');
+    }
+
+    /**
+     * El mensaje que abrió una conversación deja de esperar respuesta cuando esta se resuelve, se descarta, vence o se
+     * reemplaza (`resultado.conversacion`; también lo usa la tarea de mantenimiento).
+     */
+    public static function cerrarOrigen(int $origenId, string $motivo): void
+    {
+        DB::update("UPDATE core.inbound_messages
+                       SET estado = 'procesado', resultado = coalesce(resultado, '{}'::jsonb) || jsonb_build_object('conversacion', ?::text)
+                     WHERE id = ? AND estado = 'esperando_respuesta'", [$motivo, $origenId]);
     }
 
     /**
@@ -392,12 +521,28 @@ class ServicioEntrada
         }
         if (! $aportado) {
             $this->responder($msg, $remitente, 'conversacion.pregunta', ['pregunta' => $conversacion->pregunta, 'opciones' => []]);
-            $this->estado((int) $msg->id, 'esperando_respuesta', ['motivo' => 'respuesta_sin_datos'], 'respuesta', 'parser');
+            $this->estado((int) $msg->id, 'procesado', ['motivo' => 'respuesta_sin_datos'], 'respuesta', 'parser');
 
             return $this->accion((int) $msg->id, 'ninguna', 'pregunta');
         }
 
         return $this->registrarSalida($msg, $remitente, $salida, $ctx['interpretado_por'], $conversacion);
+    }
+
+    /** «SÍ» registra el borrador confirmado; «NO» lo descarta (el resto lo trata procesar() como mensaje nuevo). */
+    private function responderConfirmacion(object $msg, object $remitente, object $conversacion, array $ctx): array
+    {
+        $id = (int) $msg->id;
+        if (ParserOperaciones::esSi((string) $msg->texto)) {
+            return $this->registrarSalida($msg, $remitente, $ctx['salida'], $ctx['interpretado_por'], $conversacion);
+        }
+        DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['estado' => 'resuelta']);
+        self::cerrarOrigen((int) $conversacion->mensaje_id, 'descartado');
+        $this->responder($msg, $remitente, 'operacion.resultado', ['resultado' =>
+            'Listo, no registré la salida. Envía el mensaje corregido cuando quieras.', 'codigo_viaje' => '']);
+        $this->estado($id, 'procesado', ['motivo' => 'descartado'], 'confirmacion', 'parser');
+
+        return $this->accion($id, 'ninguna', 'descartado');
     }
 
     /** Completa los campos vacíos del lote con el mismo código o, si no trae código, del primero incompleto. */

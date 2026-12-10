@@ -32,6 +32,9 @@ La fase 3.10 agrega `009_recuperacion_whatsapp.sql` (parámetros `automatizacion
 `antes-009-20261210-121959.dump`). Evolution: [evolution-operacion.md](evolution-operacion.md).
 La tarea de mantenimiento y presupuesto (ADR-021) agrega `010_mantenimiento_presupuesto.sql` (5 parámetros y retención mínima
 de 62 días), **aplicada** el 2026-12-10 con el respaldo `antes-010-20261210-130353.dump`.
+La confirmación de registros de la IA (ADR-022) agrega `011_confirmar_registro.sql` (tipo de conversación
+`confirmar_registro`), **pendiente de aplicar** con tu autorización: respaldo y
+`RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/011_confirmar_registro.sql`.
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
@@ -71,7 +74,7 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Viajes\ServicioRegistro` | RN-2 en una transacción: permiso, duplicado por contenido, vehículo y conductor, cierre del viaje abierto, código, seguimiento, historial, confirmación y difusión | CA-S01, S05, S09, S10 |
 | `Notificaciones\ServicioNotificaciones` | Encolado al actor y difusión a suscriptores con permiso sobre el fundo, plantilla por rol, horario y `dedupe_key` | CA-S04, S09 |
 | `IA\ServicioIA` / `RespuestasSimuladas` | PedidoIA (C4) con topes y presupuesto; en `mock`, respuesta de `prompts/<flujo>/mock/`; un resultado por pedido y un reintento | CA-S08 |
-| `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro u operación | CA-S01–S11, CA-N17, N19 |
+| `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro u operación; confirmación de registros de la IA (`confirmar_registro`, ADR-022) | CA-S01–S11, CA-N17, N19 |
 | `Operaciones\ServicioOperaciones` | Ejecutor de correcciones y cancelaciones (RN-3): permiso por fundo, estado y ventana; plan concreto; confirmación; aplicación idempotente, todo o nada, conflicto por versión; historial por campo; notificaciones; rechazos auditados ([ADR-017](adr/017-ejecutor-de-operaciones.md)) | CA-N02–N16, N19 |
 | `Operaciones\ResolutorViaje` | Referencia al viaje: código → placa → «ese viaje» (30 min) → único abierto | CA-N04, N05 |
 | `Entrada\FlujoOperaciones` / `Interpretacion\ParserOperaciones` | Conversaciones `elegir_viaje`, `faltan_datos` y `confirmar_operaciones` sin IA; `CORREGIR …` / `CANCELAR …` | CA-N03, N09, N17 |

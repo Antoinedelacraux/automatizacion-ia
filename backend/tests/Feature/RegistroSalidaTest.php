@@ -19,6 +19,11 @@ class RegistroSalidaTest extends TestCase
         $this->prepararEscenario();
     }
 
+    private function guardarParametro(string $clave, mixed $valor): void
+    {
+        app(\App\Dominio\Parametros\ServicioParametros::class)->guardar($clave, $valor);
+    }
+
     protected function tearDown(): void
     {
         CarbonImmutable::setTestNow();
@@ -164,8 +169,23 @@ class RegistroSalidaTest extends TestCase
         $this->assertSame(['licencia', 'marca'], array_values(array_intersect(['licencia', 'marca'],
             json_decode(DB::table('ia.llamadas')->where('id', $pedido['llamada_id'])->value('salida'), true)['faltantes'])));
 
-        $this->enviar('LICENCIA Q12345678')->assertJson(['motivo' => 'registrado']);
+        // RN-3.12 (ADR-022): interpretado por la IA → se muestra lo entendido y se espera «SÍ»
+        $lic = $this->enviar('LICENCIA Q12345678')->assertJson(['motivo' => 'confirmacion']);
+        $this->assertNull($this->viajePorPlaca('F9J813'), 'nada se registra sin confirmar');
+        $pregunta = $this->bandeja($this->registrador)->where('referencia', "mensaje:{$lic['inbound_message_id']}:conversacion.pregunta")->first();
+        foreach (['Placa F9J-813', 'licencia Q12345678', 'PROCOM → SAFCO, 28/11/2026 08:59', 'Lote H5', 'Total: 500 jabas, 10 parihuelas', 'SÍ o NO'] as $t) {
+            $this->assertStringContainsString($t, $pregunta->cuerpo);
+        }
+        $si = $this->enviar('Sí')->assertJson(['motivo' => 'registrado']);
         $v = $this->viajePorPlaca('F9J813');
+        $this->assertSame('procesado', DB::table('core.inbound_messages')->where('id', $lic['inbound_message_id'])->value('estado'),
+            'M3: la respuesta intermedia no queda esperando');
+        $this->assertStringContainsString("— respuesta —\nLICENCIA Q12345678\n— respuesta —\nSí", DB::table('transporte.viaje_historial')
+            ->where('viaje_id', $v->id)->where('accion', 'CREAR')->value('mensaje_texto'), 'B1');
+        $this->assertSame(['confirmacion', 'parser'], array_values((array) DB::table('core.inbound_messages')
+            ->where('id', $si['inbound_message_id'])->first(['intencion', 'interpretado_por'])), 'B2');
+        $this->assertSame('procesado', DB::table('core.inbound_messages')->where('id', $r['inbound_message_id'])->value('estado'),
+            'el mensaje original deja de esperar respuesta');
         $this->assertSame('ia', $v->interpretado_por);
         $this->assertSame('Q12345678', $v->licencia_informada);
         $this->assertNull($v->marca_informada, 'la marca inventada no llega a la BD');
@@ -173,6 +193,94 @@ class RegistroSalidaTest extends TestCase
 
         // un pedido acepta un solo resultado (RN-0.3)
         $this->resultadoIA($pedido)->assertJson(['aceptado' => false]);
+    }
+
+    private const LIBRE = 'Salió la F9J-813 de PROCOM a SAFCO el 28/11/2026 a las 8:59, chofer Jaime Lionel Ruiz Qqueso, '
+        .'lote H5 AUTUMN CRISP 400 jabas 8 parihuelas, lote H8 100 jabas 2 parihuelas, 10 cobertores';
+
+    private function resultadoDe(int $mensajeId): array
+    {
+        return json_decode((string) DB::table('core.inbound_messages')->where('id', $mensajeId)->value('resultado'), true) ?? [];
+    }
+
+    public function test_confirmacion_de_registro_no_descarta_y_se_puede_reenviar(): void
+    {
+        $this->guardarParametro('operaciones.confirmar', 'siempre');   // también los del parser
+        $r = $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+        $this->assertNull($this->viajePorPlaca('F9J813'));
+
+        // el reenvío exacto del original mientras se espera el SÍ es duplicado y repite la pregunta
+        $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'duplicado']);
+
+        $this->enviar('CANCELAR')->assertJson(['motivo' => 'descartado']);   // B6: «CANCELAR» a secas es un NO
+        $this->assertNull($this->viajePorPlaca('F9J813'));
+        $this->assertSame('descartado', $this->resultadoDe($r['inbound_message_id'])['conversacion']);
+        $this->assertSame('procesado', DB::table('core.inbound_messages')->where('id', $r['inbound_message_id'])->value('estado'));
+
+        // otro «sí» ya no tiene nada pendiente
+        $this->enviar('sí')->assertJson(['motivo' => 'sin_conversacion']);
+        // M4: lo descartado se puede volver a enviar enseguida (no es duplicado)
+        $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+        $this->enviar('si')->assertJson(['motivo' => 'registrado']);
+        $this->assertNotNull($this->viajePorPlaca('F9J813'));
+    }
+
+    public function test_texto_libre_durante_la_confirmacion_es_un_mensaje_nuevo(): void
+    {
+        $this->guardarParametro('operaciones.confirmar', 'siempre');
+        $r = $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+
+        // M1: no se pierde: se deja sin efecto la confirmación (con aviso) y el texto sigue el camino normal (IA)
+        $libre = $this->enviar(self::LIBRE)->assertJson(['accion' => 'interpretar_ia']);
+        $this->assertSame('reemplazado', $this->resultadoDe($r['inbound_message_id'])['conversacion']);
+        $aviso = $this->bandeja($this->registrador)->firstWhere('referencia', "mensaje:{$libre['inbound_message_id']}:confirmacion_anulada");
+        $this->assertStringContainsString('placa F9J-813', $aviso->cuerpo);
+        $this->assertFalse(DB::table('core.conversaciones')->where('persona_id', $this->registrador)->where('estado', 'abierta')->exists());
+    }
+
+    public function test_resultado_tardio_de_la_ia_reemplaza_la_confirmacion_con_aviso(): void
+    {
+        $libre = $this->enviar(self::LIBRE)->assertJson(['accion' => 'interpretar_ia']);
+        $this->guardarParametro('operaciones.confirmar', 'siempre');
+        $r = $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+
+        // M2: llega el resultado de la IA del primer mensaje: abre su pregunta y avisa que la confirmación se anuló
+        $this->resultadoIA($libre['pedido_ia'])->assertJson(['motivo' => 'pregunta']);
+        $this->assertSame('reemplazado', $this->resultadoDe($r['inbound_message_id'])['conversacion']);
+        $pregunta = $this->bandeja($this->registrador)
+            ->firstWhere('referencia', "mensaje:{$libre['inbound_message_id']}:conversacion.pregunta");
+        $this->assertStringStartsWith('❓ No registré la salida de la placa F9J-813 que esperaba tu SÍ', $pregunta->cuerpo);
+    }
+
+    public function test_un_si_despues_del_vencimiento_no_registra(): void
+    {
+        $this->guardarParametro('operaciones.confirmar', 'siempre');
+        $r = $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+        CarbonImmutable::setTestNow(CarbonImmutable::now()->addMinutes(31));
+        \Illuminate\Support\Carbon::setTestNow(CarbonImmutable::now());
+        DB::table('core.conversaciones')->where('mensaje_id', $r['inbound_message_id'])
+            ->update(['expira_en' => DB::raw("now() - interval '1 minute'")]);   // now() de PostgreSQL no se mueve
+
+        $this->enviar('SÍ')->assertJson(['motivo' => 'sin_conversacion']);
+        $this->assertNull($this->viajePorPlaca('F9J813'));
+        $this->assertSame('expirada', $this->resultadoDe($r['inbound_message_id'])['conversacion'], 'M3: el origen se cierra');
+    }
+
+    public function test_confirmacion_de_registro_segun_el_parametro(): void
+    {
+        // por defecto (ia_multiple_o_destructiva) el parser registra directo: test_s01
+        $this->guardarParametro('operaciones.confirmar', 'siempre');
+        $this->enviar(self::MENSAJE_EJEMPLO)->assertJson(['motivo' => 'confirmacion']);
+        $this->enviar('SI')->assertJson(['motivo' => 'registrado']);
+        $this->assertSame('parser', $this->viajePorPlaca('F9J813')->interpretado_por);
+    }
+
+    public function test_con_solo_destructiva_el_registro_de_la_ia_no_se_confirma(): void
+    {
+        $this->guardarParametro('operaciones.confirmar', 'solo_destructiva');
+        $r = $this->enviar(self::LIBRE)->assertJson(['accion' => 'interpretar_ia']);
+        $this->resultadoIA($r['pedido_ia'])->assertJson(['motivo' => 'pregunta']);   // falta la licencia (RN-9.4)
+        $this->enviar('LICENCIA Q12345678')->assertJson(['motivo' => 'registrado']);
     }
 
     public function test_s08_salida_invalida_de_la_ia_se_reintenta_una_vez(): void

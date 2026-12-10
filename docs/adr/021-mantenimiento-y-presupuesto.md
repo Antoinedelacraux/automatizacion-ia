@@ -35,7 +35,7 @@ Hacía falta:
    - En cada corrida:
      - Cierra las conversaciones abiertas que vencieron y avisa a la persona con `operacion.resultado` (referencia
        `conversacion:<id>:expirada`).
-     - Pasa a `procesado` (motivo `conversacion_expirada`) el mensaje que abrió la conversación.
+     - Pasa a `procesado` (`resultado.conversacion = expirada`, ADR-022) el mensaje que abrió la conversación.
      - Expira las operaciones que esperaban confirmación y libera las fotos que esperaban la elección de un viaje.
      - Cada conversación se cierra en su propia transacción. Si una falla, queda abierta para la corrida siguiente, se
        registra en `core.error_log` y las demás siguen.
