@@ -19,9 +19,14 @@ function codigo(rel, constante) {
 }
 
 /** Ejecuta el código de un nodo Code (modo runOnceForAllItems) con los ítems dados. */
-function ejecutar(js, items) {
+function ejecutar(js, items, nodos = {}) {
   const $input = { all: () => items.map((json) => ({ json })), first: () => ({ json: items[0] }) };
-  return new Function('$input', js)($input).map((i) => i.json);
+  // $('Nodo') devuelve la salida de otro nodo (fixtures por nombre), como en n8n
+  const $ = (nombre) => {
+    assert.ok(nombre in nodos, `el código pide el nodo ${nombre}`);
+    return { all: () => nodos[nombre].map((json) => ({ json })), first: () => ({ json: nodos[nombre][0] }) };
+  };
+  return new Function('$input', '$', js)($input, $).map((i) => i.json);
 }
 
 const fixture = (n) => JSON.parse(fuente(`tests/fixtures/evolution/${n}.json`));
@@ -114,6 +119,64 @@ test('manejador de errores: mapea la ejecución fallida', () => {
   assert.equal(e.nodo, 'Entregar al backend');
   assert.equal(e.mensaje.length, 2000);
   assert.equal(e.ejecucion_id, '91');
+});
+
+// --- Fase 3.10: recuperación de mensajes perdidos (ap__wa_recuperar, CA-W05) ---------------------------------------
+const REC = 'workflows/flows/ap__wa_recuperar.sdk.js';
+const V = { ejecucion_id: 7, desde: '2026-12-10T12:00:00Z', hasta: '2026-12-10T14:55:00Z' };
+const registro = (id, jid, ts, extra = {}) => ({ id: 'fila-' + id, key: { remoteJid: jid, fromMe: false, id, ...extra.key },
+  messageType: 'conversation', message: { conversation: 'Hola ' + id }, messageTimestamp: ts, instanceId: 'x', ...extra.raiz });
+
+test('recuperación: ventana inactiva o incompleta no hace nada', () => {
+  const ventana = codigo(REC, 'VENTANA');
+  assert.deepEqual(ejecutar(ventana, [{ activa: false }]), []);
+  assert.deepEqual(ejecutar(ventana, [{ activa: true, desde: V.desde, hasta: V.hasta }]), [], 'sin corrida');
+  assert.deepEqual(ejecutar(ventana, [{ activa: true, ...V, extra: 1 }]), [V]);
+});
+
+test('recuperación: solo instancias conectadas y sin propagar claves', () => {
+  const r = ejecutar(codigo(REC, 'INSTANCIAS'), [
+    { name: 'bot-prueba', connectionStatus: 'open', token: 'SECRETO' },
+    { name: 'otra', connectionStatus: 'close' },
+    { name: 'mal nombre', connectionStatus: 'open' },
+  ], { Ventana: [V] });
+  assert.deepEqual(r, [{ ejecucion_id: 7, instancia: 'bot-prueba', desde: V.desde, hasta: V.hasta }]);
+});
+
+test('recuperación: entrantes de personas, en orden, sin propios ni grupos', () => {
+  const [e] = ejecutar(codigo(REC, 'ENTRANTES'), [{ messages: { total: 5, pages: 1, currentPage: 1, records: [
+    registro('B', '51900000001@s.whatsapp.net', 1795874400),
+    registro('A', '123456789012345@lid', 1795874340, { key: { remoteJidAlt: '51900000003@s.whatsapp.net' } }),
+    registro('P', '51900000001@s.whatsapp.net', 1795874500, { key: { fromMe: true } }),
+    registro('G', '120363000000000000@g.us', 1795874500),
+    registro('D', 'status@broadcast', 1795874500),
+  ] } }], { Instancias: [{ instancia: 'bot-prueba', ...V }] });
+  assert.equal(e.instancia, 'bot-prueba');
+  assert.equal(e.ejecucion_id, 7);
+  assert.equal(e.truncado, false, 'total = registros leídos');
+  assert.deepEqual(e.ids, ['A', 'B']);
+  assert.deepEqual(ejecutar(codigo(REC, 'ENTRANTES'), [{}], { Instancias: [{ instancia: 'x' }] })[0].ids, []);
+  const [t] = ejecutar(codigo(REC, 'ENTRANTES'), [{ messages: { total: 1500, records: [registro('C', '51900000001@s.whatsapp.net', 1)] } }],
+    { Instancias: [{ instancia: 'x', ...V }] });
+  assert.equal(t.truncado, true, 'Evolution tenía más que la página');
+});
+
+test('recuperación: se reinyectan solo los faltantes y la entrada los normaliza igual (LID incluido)', () => {
+  const registros = [registro('A', '123456789012345@lid', 1795874340, { key: { remoteJidAlt: '51900000003@s.whatsapp.net' } }),
+    registro('B', '51900000001@s.whatsapp.net', 1795874400)];
+  const eventos = ejecutar(codigo(REC, 'REINYECTAR'), [{ faltantes: ['A', 'A', 'Z'] }],
+    { Entrantes: [{ instancia: 'bot-prueba', total: 2, ids: ['A', 'B'], registros }] });
+  assert.equal(eventos.length, 1, 'B ya estaba; Z no está en Evolution; A una sola vez');
+  assert.equal(eventos[0].event, 'messages.upsert');
+  assert.equal(eventos[0].recuperado, true);
+  const [m] = ejecutar(normalizar, [{ body: eventos[0] }]);
+  assert.equal(m.provider_message_id, 'A');
+  assert.equal(m.instancia, 'bot-prueba');
+  assert.deepEqual(m.remitente, { tipo: 'lid', id: '123456789012345', alt_id: '51900000003' });
+  assert.equal(m.texto, 'Hola A');
+  assert.equal(m.enviado_en, '2026-11-28T13:59:00.000Z');
+  assert.equal(m.recuperado, true, 'el backend sabe que es recuperado (C2)');
+  assert.equal(ejecutar(normalizar, [fixture('texto')])[0].recuperado, undefined, 'un mensaje normal no lo lleva');
 });
 
 test('CA-S12: los workflows no contienen teléfonos, claves, IDs de negocio ni envíos reales', () => {

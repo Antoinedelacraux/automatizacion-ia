@@ -51,6 +51,7 @@ for (const item of $input.all()) {
     media,
     enviado_en: enviadoEn,
     payload_crudo: p,
+    ...(p.recuperado === true ? { recuperado: true } : {}),   // reinyectado por ap__wa_recuperar (C11)
   } });
 }
 return salida;

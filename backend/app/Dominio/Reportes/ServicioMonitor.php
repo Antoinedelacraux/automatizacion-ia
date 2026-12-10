@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\Http;
 class ServicioMonitor
 {
     /** Tareas programadas que se muestran en Sistema (ADR-011, ADR-019). */
-    public const TAREAS = ['seguimiento' => 'Seguimiento (cada 5 min)', 'consolidado' => 'Consolidado diario'];
+    public const TAREAS = ['seguimiento' => 'Seguimiento (cada 5 min)', 'consolidado' => 'Consolidado diario',
+        'recuperacion' => 'Recuperación de WhatsApp (cada 10 min)'];
 
     public function __construct(private readonly ServicioParametros $parametros) {}
 

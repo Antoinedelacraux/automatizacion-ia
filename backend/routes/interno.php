@@ -5,6 +5,7 @@ use App\Http\Controllers\Interno\EvidenciasController;
 use App\Http\Controllers\Interno\MensajesController;
 use App\Http\Controllers\Interno\SaludController;
 use App\Http\Controllers\Interno\SalidaController;
+use App\Http\Controllers\Interno\RecuperacionController;
 use App\Http\Controllers\Interno\TareasController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,3 +19,5 @@ Route::post('/errores', ErroresController::class);
 Route::post('/evidencias', EvidenciasController::class);
 Route::post('/tareas/seguimiento', [TareasController::class, 'seguimiento']);
 Route::post('/tareas/consolidado', [TareasController::class, 'consolidado']);
+Route::post('/recuperacion/ventana', [RecuperacionController::class, 'ventana']);
+Route::post('/recuperacion/faltantes', [RecuperacionController::class, 'faltantes']);

@@ -147,3 +147,19 @@ Si la automatización está desactivada: `{ "estado": "omitida" }`.
 `POST /interno/tareas/consolidado` (fase 3.8, ADR-019) `{ "ejecutada_en": "…" }` →
 `{ "estado": "ok", "resumen": { "fecha": "2026-11-28", "destinatarios": 2, "mensajes": 2 } }` o
 `{ "estado": "omitida", "motivo": "automatizacion_desactivada" | "antes_de_la_hora" | "ya_enviado" | "otra_ejecucion_en_curso" }`.
+
+## C11. Recuperación de mensajes perdidos (fase 3.10, ADR-020)
+`POST /interno/recuperacion/ventana` `{}` → `{ "activa": true, "ejecucion_id": 41, "desde": "2026-12-10T11:30:00Z",
+"hasta": "2026-12-10T14:25:00Z" }` (UTC; `hasta` deja fuera los últimos `recuperacion.margen_min`; abre la corrida) o
+`{ "activa": false, "motivo": "automatizacion_desactivada" | "ventana_invalida" }`.
+
+`POST /interno/recuperacion/faltantes` `{ "ejecucion_id": 41, "canal": "whatsapp", "instancia": "bot-prueba",
+"ids": ["3EB0…"], "truncado": false }` (`ids` del más antiguo al más nuevo, ≤ 1000, cada uno ≤ 200 caracteres;
+`truncado` = Evolution tenía más mensajes que los leídos) → `{ "faltantes": ["3EB0…"] }` (≤ 200): los que el backend
+no tiene o quedaron en `recibido` hace menos de 30 min. 404 si la corrida no existe. Cierra la corrida sumando
+`{instancias, revisados, faltantes, truncado}`.
+
+Los faltantes se reinyectan en `POST /webhook/wa/entrada` como `{ "event": "messages.upsert", "instance": …,
+"data": <registro de findMessages>, "recuperado": true }` (mismo C1 que el webhook de Evolution). El normalizador
+agrega `"recuperado": true` al MensajeEntrante (C2, opcional): un texto recuperado cuando la persona ya escribió
+después queda `ignorado` («recuperado_desfasado») para revisión.

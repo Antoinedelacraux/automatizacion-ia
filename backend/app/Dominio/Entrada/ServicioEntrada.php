@@ -65,17 +65,32 @@ class ServicioEntrada
 
         if ($m['tipo'] === 'imagen') {
             // RN-5 / ADR-008: la foto no pasa por la IA; si es de un conductor, n8n descarga el medio y lo sube a
-            // POST /interno/evidencias. La leyenda de la imagen no se interpreta.
-            $msg = DB::table('core.inbound_messages')->where('id', $id)->first();
-            [$estado, $motivo, $medio] = $this->llegadas->alRecibirImagen($msg, (int) $remitente->persona_id);
-            $this->estado($id, $estado, ['motivo' => $motivo], 'llegada', 'ninguno');
+            // POST /interno/evidencias. La leyenda de la imagen no se interpreta. Con bloqueo y nueva verificación:
+            // un reintento del webhook y una reinyección de la recuperación pueden llegar a la vez (ADR-020).
+            return DB::transaction(function () use ($id, $remitente) {
+                $msg = DB::table('core.inbound_messages')->where('id', $id)->lockForUpdate()->first();
+                if ($msg->estado !== 'recibido') {
+                    return $this->accion($id, 'ninguna', 'ya_procesado');
+                }
+                [$estado, $motivo, $medio] = $this->llegadas->alRecibirImagen($msg, (int) $remitente->persona_id);
+                $this->estado($id, $estado, ['motivo' => $motivo], 'llegada', 'ninguno');
 
-            return ['inbound_message_id' => $id, 'accion' => $medio === null ? 'ninguna' : 'descargar_medio',
-                'motivo' => $motivo, 'pedido_ia' => null, 'medio' => $medio];
+                return ['inbound_message_id' => $id, 'accion' => $medio === null ? 'ninguna' : 'descargar_medio',
+                    'motivo' => $motivo, 'pedido_ia' => null, 'medio' => $medio];
+            });
         }
         if ($m['tipo'] !== 'texto' || $texto === null || $texto === '') {
             $this->estado($id, 'ignorado', ['motivo' => 'sin_texto']);
             return $this->accion($id, 'ninguna', 'ignorado');
+        }
+        if (($m['recuperado'] ?? false) === true && $this->desfasado($id, (int) $remitente->persona_id)) {
+            // ADR-020: un texto recuperado tarde, cuando la persona ya escribió después (pudo reenviarlo o seguir otra
+            // conversación), no se procesa solo: queda para revisión en Mensajes recibidos y en Sistema.
+            $this->estado($id, 'ignorado', ['motivo' => 'recuperado_desfasado']);
+            DB::table('core.error_log')->insert(['origen' => 'backend', 'detalle_origen' => 'recuperacion', 'mensaje_id' => $id,
+                'error' => 'Mensaje recuperado tarde: la persona ya escribió después. Revisar en Mensajes recibidos.']);
+
+            return $this->accion($id, 'ninguna', 'recuperado_desfasado');
         }
 
         try {
@@ -88,6 +103,16 @@ class ServicioEntrada
             ]);
             throw $e;
         }
+    }
+
+    /** ¿La persona tiene un mensaje posterior (por hora de envío) que ya se atendió? */
+    private function desfasado(int $id, int $personaId): bool
+    {
+        $enviado = DB::table('core.inbound_messages')->where('id', $id)->value('enviado_en');
+
+        return DB::table('core.inbound_messages')->where('persona_id', $personaId)->where('id', '<>', $id)
+            ->where('enviado_en', '>', $enviado)->whereNotIn('estado', ['recibido', 'ignorado', 'no_autorizado'])
+            ->exists();
     }
 
     /** Resultado de un pedido a la IA (contrato C4). */

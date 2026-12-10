@@ -3,7 +3,8 @@
 Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.8 — Monitor y reportes: implementada (2026-12-10).** La 3.7 (llegadas y seguimiento) quedó en el commit
+**3.10 — Evolution API real: implementada (2026-12-10); falta tu puesta en marcha y la verificación con el número.**
+La 3.8 (monitor y reportes) quedó en el commit 30281dc (migración 008 aplicada), la 3.7 (llegadas y seguimiento) en el commit
 c581ed9, la 3.6 (operaciones) en 57bd64e, la 3.5
 (plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
 implementada y sigue pendiente de crear sus 4 workflows en n8n (no había MCP de n8n conectado). 3.0, 3.1 y 3.2 se
@@ -84,14 +85,32 @@ Pruebas: backend 177/177, 1421 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–
 CA-M01–M07, regresiones y 3.2); migraciones 001–008 aplicadas dos veces y CA-B OK en BD desechable; workflows 9/9 con Node
 (normalización de Evolution y CA-S12).
 
+Evolution API real (3.10, [ADR-020](adr/020-evolution-api-real.md)): servicio `evolution` en compose con la imagen
+`evoapicloud/evolution-api:v2.3.8` fijada por digest, arranque que exige `EVOLUTION_API_KEY` y `EVOLUTION_DB_PASSWORD`,
+BD propia `evolution` (rol sin acceso al dominio), sin Redis, sin telemetría y con datos personales mínimos (no guarda
+contactos, chats ni historial). Scripts que ejecutas tú: `evolution-preparar-bd.sh` y `evolution-instancia.sh`
+(crear, webhook, qr, estado, reiniciar; claves en archivos 0600, nunca en la línea de comandos). Webhook por
+instancia, solo `messages.upsert`, con el token en el header `X-Webhook-Token`; grupos, estados e historial
+ignorados; llamadas rechazadas sin aviso (el aviso sería un WhatsApp real). Recuperación de mensajes perdidos
+(CA-W05): `ap__wa_recuperar` cada 10 min pide la ventana al backend, busca en Evolution, pregunta qué falta
+(contrato C11) y reinyecta solo eso en la entrada; corridas visibles en Sistema; un texto recuperado tarde, cuando la
+persona ya escribió después, queda para revisión. Migración 009 (parámetros de la recuperación) **pendiente de
+aplicar**. Probado: 183 pruebas del backend (1457 aserciones), 13 de workflows, migraciones 001–009 dos veces y
+Evolution v2.3.8 real en contenedores desechables (arranque, guardas, 401 sin clave, scripts, webhook con header,
+`fetchInstances`, `findMessages` con ventana; 37 tablas solo en su BD). El envío real sigue en `dry_run`.
+Revisión `qa-seguridad`: 1 alto, 5 medios, 9 bajos. Corregidos el alto (el rechazo de llamadas enviaba un WhatsApp
+real), los medios M1, M2, M4 y M5 y los bajos B1–B5, B7–B9. Quedan documentados: purga de los mensajes guardados por
+Evolution (M3, en la tarea de mantenimiento), recuperación de toda instancia conectada (B6) y `.env.example` sin las
+claves nuevas (Claude no puede leerlo ni editarlo).
+
 ## Entorno
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 008 aplicadas (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 008 aplicadas (009, de la 3.10, pendiente) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
-| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 177 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
-| Evolution API | No instalada (fase 3.10, con autorización) |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 183 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
+| Evolution API | Preparada, sin instalar: servicio `evolution` (v2.3.8 fijada por digest, perfil `whatsapp`) en compose; probada en contenedores desechables (sin número vinculado). Instalación y vinculación según [evolution-operacion.md](evolution-operacion.md) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
 
@@ -103,16 +122,23 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 ## Próximo paso
 1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
    [backend-operacion.md](backend-operacion.md) §1.
-2. Crear en n8n (inactivos) los 6 workflows de las fases 3.3 y 3.7 (el MCP de n8n ya está conectado), después de que
-   crees en n8n las credenciales `Backend interno`, `Webhook Evolution` y `Evolution API`
-   ([workflows-n8n.md](workflows-n8n.md)).
-3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
+2. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
+   de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution` y `Evolution API`
+   ([workflows-n8n.md](workflows-n8n.md), [evolution-operacion.md](evolution-operacion.md) §1.6).
+3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, migración 009 (con respaldo, con tu autorización),
+   iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
+   ([evolution-operacion.md](evolution-operacion.md)). Agrega a `.env.example` `EVOLUTION_DB_PASSWORD` y
+   `WA_WEBHOOK_TOKEN` (sin valores).
+4. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-4. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
-5. Siguiente fase: 3.9 (IA real acotada, con costo) o 3.10 (Evolution API real), cada una con tu autorización.
+5. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
+6. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
+   necesita además tu autorización escrita.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
+- Purga de los mensajes que guarda Evolution en su BD (ADR-020, QA 3.10 M3): agregarla a la tarea de mantenimiento
+  (`ap__tarea_programada`, 03:00), junto con la de `core.inbound_messages`.
 - Revisión `qa-seguridad` de la 3.4: 2 altos, 3 medios y 5 bajos. Corregidos: quien tiene algo que el gestor no
   tiene (o es ADMIN) solo admite cambios de nombre y notas sin `panel.roles.admin` (evita ponerle un número propio a
   un administrador, dejarlo sin acceso con «denegar» o desactivarlo); siempre queda una persona activa que puede

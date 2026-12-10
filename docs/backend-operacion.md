@@ -27,6 +27,10 @@ cierre automático, variables del acuse y el disparador de versión que ignora l
 en la BD del proyecto el 2026-12-10, junto con la 006. Las fotos se guardan en el
 volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 
+La fase 3.10 agrega `009_recuperacion_whatsapp.sql` (parámetros `automatizacion.recuperacion.activa`,
+`recuperacion.ventana_min`, `recuperacion.margen_min`); **pendiente de aplicar** en la BD del proyecto (con respaldo
+y tu autorización). Evolution: [evolution-operacion.md](evolution-operacion.md).
+
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
 (respaldo previo `antes-008-20261210-113712.dump`). La pantalla Sistema consulta `N8N_HEALTH_URL` (por defecto
@@ -110,6 +114,8 @@ validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middlewa
 | `POST /interno/errores` | `{workflow, nodo?, mensaje, ejecucion_id}` desde `ap__error_handler` → `core.error_log` y una `sistema.alerta` por ejecución |
 | `POST /interno/evidencias` | Multipart (C8): `inbound_message_id`, `mime`, `archivo`. 422 si el archivo no es una imagen válida o el mensaje no espera medio; idempotente por mensaje y por SHA-256 |
 | `POST /interno/tareas/seguimiento` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, resumen}`; usa el reloj del backend |
+| `POST /interno/recuperacion/ventana` | `{}` (C11) → `{activa, ejecucion_id?, desde?, hasta?, motivo?}` en UTC según `recuperacion.*`; abre la corrida |
+| `POST /interno/recuperacion/faltantes` | `{ejecucion_id, canal, instancia, ids[≤1000], truncado?}` (C11) → `{faltantes[≤200]}`: ids no recibidos o en `recibido` hace < 30 min; cierra la corrida |
 | `POST /interno/tareas/consolidado` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, motivo?, resumen?}`; envía el consolidado una vez al día desde la hora configurada |
 | `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
 

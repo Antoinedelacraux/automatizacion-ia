@@ -107,17 +107,66 @@ services:
     ports:
       - "127.0.0.1:${REDIS_HOST_PORT:-6380}:6379"
 
-  # --- Fase 5: WhatsApp. Imagen y variables a confirmar con la doc oficial de Evolution API ---
+  # --- Fase 3.10: WhatsApp (Evolution API, ADR-020). Versión fijada por tag y digest el 2026-12-10 (v2.3.8). ---
+  # Requiere en .env: EVOLUTION_API_KEY, EVOLUTION_DB_PASSWORD (scripts/generar-secretos-app.sh) y la BD `evolution`
+  # (scripts/evolution-preparar-bd.sh). Iniciar:  docker compose ... --profile whatsapp up -d --no-deps evolution
+  # Las migraciones de Prisma de Evolution se aplican solas al iniciar, solo en su BD `evolution`.
   evolution:
-    image: atendai/evolution-api:latest    # VERIFICAR imagen/versión oficial vigente en Fase 5
+    image: evoapicloud/evolution-api:v2.3.8@sha256:b2712c06caf333c7a7ade3bbbdd25f70c32abb74537ec75f786c24c99675deb3
     profiles: ["whatsapp"]
+    restart: unless-stopped                        # CA-W04: la sesión vive en el volumen y se reconecta sola
+    # Mismo arranque que la imagen, pero sin clave (o con una corta) no inicia: Evolution no debe quedar abierta.
+    entrypoint: ["/bin/bash", "-c", "[ $${#AUTHENTICATION_API_KEY} -ge 32 ] || { echo 'Falta EVOLUTION_API_KEY (32+ caracteres) en .env'; exit 1; }; case \"$$DATABASE_CONNECTION_URI\" in *evolution:@*) echo 'Falta EVOLUTION_DB_PASSWORD en .env'; exit 1;; esac; . ./Docker/scripts/deploy_database.sh && npm run start:prod"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    depends_on:
+      postgres:
+        condition: service_healthy
     environment:
-      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY}
+      SERVER_TYPE: http
+      SERVER_PORT: "8080"
+      SERVER_URL: http://evolution:8080
+      TELEMETRY_ENABLED: "false"                   # sin envío de telemetría al proveedor
+      SENTRY_DSN: ""
+      LANGUAGE: es
+      CORS_ORIGIN: http://127.0.0.1
+      LOG_LEVEL: ERROR,WARN,INFO
+      LOG_COLOR: "false"
+      LOG_BAILEYS: error
+      DEL_INSTANCE: "false"
+      AUTHENTICATION_API_KEY: ${EVOLUTION_API_KEY:-}
+      AUTHENTICATION_EXPOSE_IN_FETCH_INSTANCES: "false"   # el webhook no lleva la clave de la instancia
+      DATABASE_PROVIDER: postgresql
+      DATABASE_CONNECTION_URI: postgresql://evolution:${EVOLUTION_DB_PASSWORD:-}@postgres:5432/evolution?schema=evolution_api
+      DATABASE_CONNECTION_CLIENT_NAME: automation_platform
+      # Datos personales mínimos (Ley 29733): se guardan solo la instancia y los mensajes (para recuperar los
+      # perdidos, CA-W05); ni contactos, ni chats, ni etiquetas, ni historial antiguo.
+      DATABASE_SAVE_DATA_INSTANCE: "true"
+      DATABASE_SAVE_DATA_NEW_MESSAGE: "true"
+      DATABASE_SAVE_MESSAGE_UPDATE: "false"
+      DATABASE_SAVE_DATA_CONTACTS: "false"
+      DATABASE_SAVE_DATA_CHATS: "false"
+      DATABASE_SAVE_DATA_LABELS: "false"
+      DATABASE_SAVE_DATA_HISTORIC: "false"
+      DATABASE_SAVE_IS_ON_WHATSAPP: "false"
+      CACHE_REDIS_ENABLED: "false"                 # una sola instancia: caché local, sin Redis
+      CACHE_LOCAL_ENABLED: "true"
+      WEBHOOK_GLOBAL_ENABLED: "false"              # el webhook es por instancia, con header de autenticación
+      WEBHOOK_REQUEST_TIMEOUT_MS: "15000"
+      WEBHOOK_RETRY_MAX_ATTEMPTS: "10"
+      CONFIG_SESSION_PHONE_CLIENT: Control de camiones
+      CONFIG_SESSION_PHONE_NAME: Chrome
+      QRCODE_LIMIT: "30"
+      TZ: ${TZ}
     ports:
-      - "127.0.0.1:${EVOLUTION_HOST_PORT:-8081}:8080"
+      - "127.0.0.1:${EVOLUTION_HOST_PORT:-8081}:8080"   # solo administración local; n8n usa la red interna
+    volumes:
+      - evolution_instances:/evolution/instances
 
 volumes:
   pg_data:
   n8n_data:
   app_vendor:     # vendor/ de Composer del backend
   media:          # fotos de evidencia (fase 3.7); solo lo monta `app`
+  evolution_instances:   # sesión de WhatsApp de Evolution (fase 3.10); borrarlo obliga a vincular de nuevo

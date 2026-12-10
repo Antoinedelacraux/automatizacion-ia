@@ -38,7 +38,7 @@ exactamente las mismas reglas ([ADR-007](adr/007-backend-api-y-panel.md)).
 | `postgres` | postgres:16.16-alpine (existente) | 127.0.0.1:5433 | BD `automation` (esquemas del dominio + `n8n` + `panel`) y BD `evolution` aparte |
 | `n8n` | n8n 3.5.5 (existente) | 127.0.0.1:5678 | Solo integraciones; credenciales de Anthropic, Evolution y API interna |
 | `app` (nuevo) | PHP 8.3 + Laravel + Filament, con `pdo_pgsql` | 127.0.0.1:8090 | Backend API + panel; sin cola propia, n8n programa las tareas |
-| `evolution` (nuevo, etapa con autorización) | Evolution API v2 (versión fijada) | Sin puerto público; 127.0.0.1:8081 solo para administración | Webhook hacia `http://n8n:5678/webhook/...` por la red interna |
+| `evolution` (fase 3.10, perfil `whatsapp`) | `evoapicloud/evolution-api:v2.3.8` fijada por digest (ADR-020) | Sin puerto público; 127.0.0.1:8081 solo para administración | Webhook hacia `http://n8n:5678/webhook/...` por la red interna |
 | Volúmenes | `pg_data`, `n8n_data`, `evolution_instances`, **`media`** (fotos) | — | `media` montado solo en `app` |
 
 Redis: no se usa en esta versión ([ADR-004](adr/004-cola-outbox-postgres.md)).
@@ -89,7 +89,7 @@ Autenticación por token de servicio (credencial de n8n), solo en la red interna
 
 ## 6. Seguridad
 - Sin puertos públicos; el panel queda en `127.0.0.1` hasta decidir su exposición (D-10).
-- El webhook de Evolution lleva un token en la ruta; la API interna exige un token de servicio distinto.
+- El webhook de Evolution lleva un token en el header `X-Webhook-Token` (ADR-020); la API interna exige un token de servicio distinto.
 - Usuarios de BD separados: `app` (dominio), `n8n` (solo su esquema), `bi_reader` (solo `reporting`), `evolution`.
 - Fotos fuera de la carpeta pública, servidas por el backend con permiso y enlaces temporales.
 - Panel: sesión con CSRF, contraseñas robustas, bloqueo por intentos, 2FA para administradores (D), auditoría;

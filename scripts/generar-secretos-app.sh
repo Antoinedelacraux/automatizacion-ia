@@ -5,6 +5,9 @@
 #   APP_DB_PASSWORD     contraseña del rol `app` de PostgreSQL
 #   BI_READER_PASSWORD  contraseña del rol `bi_reader`
 #   INTERNAL_API_TOKEN  token de servicio de la API interna (se copia luego a la credencial de n8n)
+#   EVOLUTION_API_KEY   clave global de Evolution API (credencial `Evolution API` de n8n, header apikey)
+#   EVOLUTION_DB_PASSWORD contraseña del rol `evolution` de PostgreSQL (su propia BD `evolution`)
+#   WA_WEBHOOK_TOKEN    token del webhook Evolution → n8n (credencial `Webhook Evolution`, header X-Webhook-Token)
 # Uso (en WSL, desde la raíz del proyecto):  sh scripts/generar-secretos-app.sh
 set -eu
 raiz="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,5 +31,8 @@ agregar APP_KEY "base64:$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 agregar APP_DB_PASSWORD "$(aleatorio 32)"
 agregar BI_READER_PASSWORD "$(aleatorio 32)"
 agregar INTERNAL_API_TOKEN "$(aleatorio 48)"
+agregar EVOLUTION_API_KEY "$(aleatorio 48)"
+agregar EVOLUTION_DB_PASSWORD "$(aleatorio 32)"
+agregar WA_WEBHOOK_TOKEN "$(aleatorio 48)"
 chmod 600 "$env"
 echo "Listo. Siguiente: sh scripts/db-activar-usuarios.sh"

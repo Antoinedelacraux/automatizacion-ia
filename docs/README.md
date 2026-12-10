@@ -12,6 +12,7 @@
 | Modelo de datos · migración | [modelo-datos.md](modelo-datos.md) · [db/migrations/002_control_camiones.sql](../db/migrations/002_control_camiones.sql) (diseño revisado: [sql/002_control_camiones.propuesta.sql](sql/002_control_camiones.propuesta.sql)) |
 | Operación de la BD: probar, aplicar, activar usuarios | [base-datos-operacion.md](base-datos-operacion.md) |
 | Operación del backend y el panel: puesta en marcha, pruebas, API interna | [backend-operacion.md](backend-operacion.md) |
+| Evolution API (WhatsApp): puesta en marcha, vinculación, verificación y operación | [evolution-operacion.md](evolution-operacion.md) |
 | Reglas de negocio | [reglas-negocio.md](reglas-negocio.md) |
 | Catálogo de intenciones de IA | [ia/intenciones.md](ia/intenciones.md) |
 | Modelo de IA, tokens y costos | [ia/modelo-costos.md](ia/modelo-costos.md) |
@@ -45,3 +46,4 @@
 | 017 | [Ejecutor de operaciones, conversaciones y correcciones desde el panel](adr/017-ejecutor-de-operaciones.md) | Aceptada |
 | 018 | [Llegadas con fotos, seguimiento programado y regularización](adr/018-llegadas-y-seguimiento.md) | Aceptada |
 | 019 | [Monitor, mensajería y consolidado diario](adr/019-monitor-y-reportes.md) | Aceptada |
+| 020 | [Evolution API real: versión, instancia, webhook y recuperación](adr/020-evolution-api-real.md) | Aceptada |

@@ -28,6 +28,7 @@ class MensajesController
             'media.bytes' => ['nullable', 'integer', 'min:0'],
             'enviado_en' => ['required', 'date'],
             'payload_crudo' => ['present', 'array'],
+            'recuperado' => ['sometimes', 'boolean'],   // reinyectado por ap__wa_recuperar (C11)
         ]);
         $m['payload_crudo'] = $request->input('payload_crudo');   // se guarda completo (se purga a los 90 días)
 
