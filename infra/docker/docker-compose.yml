@@ -130,7 +130,10 @@ services:
       TELEMETRY_ENABLED: "false"                   # sin envío de telemetría al proveedor
       SENTRY_DSN: ""
       LANGUAGE: es
-      CORS_ORIGIN: http://127.0.0.1
+      # Evolution rechaza con 500 «Not allowed by CORS» toda petición sin cabecera Origin (n8n, scripts, salud del
+      # panel) salvo con «*». CORS solo limita a navegadores; el acceso real lo protegen el puerto solo en 127.0.0.1
+      # y la clave AUTHENTICATION_API_KEY (ADR-020).
+      CORS_ORIGIN: "*"
       LOG_LEVEL: ERROR,WARN,INFO
       LOG_COLOR: "false"
       LOG_BAILEYS: error

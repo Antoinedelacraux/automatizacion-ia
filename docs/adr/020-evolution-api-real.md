@@ -69,3 +69,7 @@ autorización escrita (CLAUDE.md §2.2).
 - `fetchInstances` devuelve las claves de las instancias: el workflow solo propaga nombre y estado, y no guarda datos
   de ejecución.
 - El envío real sigue simulado: para probar respuestas por WhatsApp hace falta una fase posterior con autorización.
+- `CORS_ORIGIN: "*"` (corrección del 2026-12-10, puesta en marcha): con un origen fijo, Evolution 2.3.8 responde 500
+  «Not allowed by CORS» a toda petición sin cabecera `Origin`, es decir, a n8n, a los scripts y a la salud del panel.
+  CORS solo limita a los navegadores. El acceso real lo protegen el puerto publicado solo en 127.0.0.1 y la clave
+  `AUTHENTICATION_API_KEY`.
