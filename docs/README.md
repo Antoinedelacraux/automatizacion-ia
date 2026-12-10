@@ -43,3 +43,4 @@
 | 015 | [Panel de administración sobre los servicios del dominio](adr/015-panel-de-administracion.md) | Aceptada |
 | 016 | [Editor de plantillas en el panel](adr/016-editor-de-plantillas.md) | Aceptada |
 | 017 | [Ejecutor de operaciones, conversaciones y correcciones desde el panel](adr/017-ejecutor-de-operaciones.md) | Aceptada |
+| 018 | [Llegadas con fotos, seguimiento programado y regularización](adr/018-llegadas-y-seguimiento.md) | Aceptada |

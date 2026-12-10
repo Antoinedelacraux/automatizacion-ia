@@ -15,18 +15,21 @@ solo hace integraciones y programación. Ningún workflow contiene reglas de neg
 | `ap__reconciliar` | Cada hora y al arrancar | Pide a Evolution los mensajes recibidos desde el último procesado y reenvía los que falten a `/interno/mensajes` (RN-0.4) |
 | `ap__salud` | Cada 5 min | Comprueba n8n, backend y estado de la instancia de Evolution; registra el resultado para el panel |
 
-## Estado de las fuentes (fase 3.3)
+## Estado de las fuentes (fases 3.3 y 3.7)
 | Fuente | Nodos | Notas |
 |---|---|---|
-| [`flows/ap__wa_entrada.sdk.js`](../workflows/flows/ap__wa_entrada.sdk.js) | Webhook → Normalizar (Code) → `/interno/mensajes` (3 intentos) → ¿IA? → `ap__ia_interpretar` | `descargar_medio` llega en la fase 3.7 |
+| [`flows/ap__wa_entrada.sdk.js`](../workflows/flows/ap__wa_entrada.sdk.js) | Webhook → Normalizar (Code) → `/interno/mensajes` (3 intentos) → Acción siguiente (switch) → `ap__ia_interpretar` o Preparar medio → `ap__medio_descargar` | `ninguna` no sigue por ninguna rama |
+| [`flows/ap__medio_descargar.sdk.js`](../workflows/flows/ap__medio_descargar.sdk.js) | Disparador → Evolution `getBase64FromMediaMessage` → Preparar archivo (Code) → ¿Es imagen? → `/interno/evidencias` (multipart) | Credencial nueva `Evolution API` (header `apikey`); necesita Evolution (fase 5) |
+| [`flows/ap__tarea_programada.sdk.js`](../workflows/flows/ap__tarea_programada.sdk.js) | Cada 5 min → `/interno/tareas/seguimiento` | Presupuesto, consolidado y mantenimiento en sus fases |
 | [`flows/ap__ia_interpretar.sdk.js`](../workflows/flows/ap__ia_interpretar.sdk.js) | Disparador → Simular → `/interno/ia/resultado` → ¿reintento? → Simular → resultado | Solo `mock`: sin nodo ni credencial de Anthropic (fase 3.9) |
 | [`flows/ap__cola_despachar.sdk.js`](../workflows/flows/ap__cola_despachar.sdk.js) | Cada 15 s → reclamar → Simular envíos → resultado `simulado` | Solo `dry_run`: sin nodo de Evolution (fases 3.8 y 3.10) |
 | [`core/ap__error_handler.sdk.js`](../workflows/core/ap__error_handler.sdk.js) | Error Trigger → Mapear → `/interno/errores` | Asignar como «Error workflow» de cada `ap__` |
 
 La lógica de los nodos Code se prueba sin n8n: `node --test tests/workflows/` (fixtures ficticios de Evolution en
 `tests/fixtures/evolution/`, más la revisión CA-S12). La creación en n8n (`validate_workflow` →
-`create_workflow_from_code`, inactivos) queda pendiente de una sesión con el MCP de n8n conectado; al crearlos se
-elige `ap__ia_interpretar` en el nodo «Interpretar» y se asigna el error workflow.
+`create_workflow_from_code`, inactivos) queda pendiente de que existan las credenciales en n8n (las 6 fuentes pasan `validate_workflow`, 2026-12-10); al
+crearlos se elige `ap__ia_interpretar` en «Interpretar» y `ap__medio_descargar` en «Descargar medio», y se asigna el
+error workflow.
 
 ## Convenciones
 - Fuente SDK en `workflows/**/<nombre>.sdk.js`; crear con `validate_workflow` → `create_workflow_from_code`; probar

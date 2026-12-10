@@ -42,7 +42,7 @@ eventos. LID (`@lid`): se toma el identificador alterno si el payload lo trae; s
   "pedido_ia": { "…": "ver C4" }, "medio": null }
 ```
 `accion` ∈ `ninguna` (ignorado, duplicado, no autorizado, o todo ya resuelto y encolado) · `interpretar_ia` ·
-`descargar_medio` (con `medio: {provider_message_id}`). `motivo` explica el resultado para el registro de n8n
+`descargar_medio` (con `medio: {provider_message_id}`; solo para fotos de un conductor, fase 3.7). `motivo` explica el resultado para el registro de n8n
 (`registrado`, `duplicado`, `no_autorizado`, `ignorado`, `pregunta`, `rechazada`, `irrelevante`, `desconocida`,
 `reintento`, …); n8n solo decide por `accion`. Las respuestas al usuario **nunca** viajan aquí: el backend
 las encola y las envía el despachador.

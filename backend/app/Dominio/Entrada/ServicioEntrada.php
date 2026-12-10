@@ -5,6 +5,7 @@ namespace App\Dominio\Entrada;
 use App\Dominio\IA\ServicioIA;
 use App\Dominio\Interpretacion\ParserOperaciones;
 use App\Dominio\Interpretacion\ParserSalida;
+use App\Dominio\Llegadas\ServicioLlegadas;
 use App\Dominio\Notificaciones\ServicioNotificaciones;
 use App\Dominio\Operaciones\ServicioOperaciones;
 use App\Dominio\Parametros\ServicioParametros;
@@ -32,6 +33,7 @@ class ServicioEntrada
         private readonly ParserOperaciones $parserOperaciones,
         private readonly FlujoOperaciones $flujo,
         private readonly ServicioOperaciones $operaciones,
+        private readonly ServicioLlegadas $llegadas,
     ) {}
 
     /** @param array $m MensajeEntrante (contrato C2), ya validado por el controlador */
@@ -61,9 +63,18 @@ class ServicioEntrada
         }
         DB::table('core.inbound_messages')->where('id', $id)->update(['persona_id' => $remitente->persona_id]);
 
+        if ($m['tipo'] === 'imagen') {
+            // RN-5 / ADR-008: la foto no pasa por la IA; si es de un conductor, n8n descarga el medio y lo sube a
+            // POST /interno/evidencias. La leyenda de la imagen no se interpreta.
+            $msg = DB::table('core.inbound_messages')->where('id', $id)->first();
+            [$estado, $motivo, $medio] = $this->llegadas->alRecibirImagen($msg, (int) $remitente->persona_id);
+            $this->estado($id, $estado, ['motivo' => $motivo], 'llegada', 'ninguno');
+
+            return ['inbound_message_id' => $id, 'accion' => $medio === null ? 'ninguna' : 'descargar_medio',
+                'motivo' => $motivo, 'pedido_ia' => null, 'medio' => $medio];
+        }
         if ($m['tipo'] !== 'texto' || $texto === null || $texto === '') {
-            // las fotos de llegada se procesan en la fase 3.7
-            $this->estado($id, 'ignorado', ['motivo' => $m['tipo'] === 'imagen' ? 'imagen_pendiente_fase_3_7' : 'sin_texto']);
+            $this->estado($id, 'ignorado', ['motivo' => 'sin_texto']);
             return $this->accion($id, 'ninguna', 'ignorado');
         }
 
@@ -131,6 +142,7 @@ class ServicioEntrada
         DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)->where('estado', 'abierta')
             ->where('expira_en', '<', DB::raw('now()'))->update(['estado' => 'expirada']);
         $this->operaciones->expirarPendientes((int) $remitente->persona_id);
+        $this->llegadas->liberarElecciones((int) $remitente->persona_id);
         $conversacion = DB::table('core.conversaciones')->where('persona_id', $remitente->persona_id)
             ->where('estado', 'abierta')->lockForUpdate()->first();
 
@@ -160,6 +172,19 @@ class ServicioEntrada
             $this->estado($id, 'duplicado', ['mensaje_original_id' => (int) $anterior->id]);
 
             return $this->accion($id, 'ninguna', 'duplicado');
+        }
+
+        // «¿a qué viaje corresponde la foto?» (RN-5.4): un número es la respuesta; cualquier otra cosa, mensaje nuevo
+        if ($conversacion !== null && $conversacion->tipo === 'elegir_viaje_evidencia') {
+            $r = $this->llegadas->responderEleccion($msg, $remitente, $conversacion);
+            if ($r !== null) {
+                $this->estado($id, $r[0], ['motivo' => $r[1]], 'seleccion_opcion', 'parser');
+
+                return $this->accion($id, 'ninguna', $r[1]);
+            }
+            DB::table('core.conversaciones')->where('id', $conversacion->id)->update(['estado' => 'cancelada']);
+            $this->llegadas->liberarElecciones((int) $remitente->persona_id);
+            $conversacion = null;
         }
 
         $interpretacion = $this->parser->interpretar($msg->texto);

@@ -17,6 +17,7 @@ return [
     'ai_mode' => env('AI_MODE', 'mock'),                  // mock | live
 
     'media_root' => env('MEDIA_ROOT', storage_path('app/media')),
+    'media_max_mb' => (int) env('MEDIA_MAX_MB', 10),   // tamaño máximo de una foto de evidencia (ADR-008)
 
     // Prompts, schemas y respuestas simuladas de la IA (carpetas prompts/ y schemas/ del repositorio, solo lectura)
     'recursos_ia' => env('RECURSOS_IA_ROOT', '/var/www/recursos'),

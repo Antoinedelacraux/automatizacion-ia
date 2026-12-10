@@ -8,6 +8,7 @@ use App\Dominio\Viajes\DatosViaje;
 use App\Filament\Concerns\Servicio;
 use App\Filament\Resources\Viajes\Pages\CorregirViaje;
 use App\Filament\Resources\Viajes\Pages\ListarViajes;
+use App\Filament\Resources\Viajes\RelationManagers\EvidenciasRelationManager;
 use App\Filament\Resources\Viajes\RelationManagers\HistorialRelationManager;
 use App\Filament\Resources\Viajes\RelationManagers\LotesRelationManager;
 use App\Models\Viaje;
@@ -82,7 +83,7 @@ class ViajeResource extends Resource
     public static function fundosVisibles(): array
     {
         return array_values(array_unique(array_merge(self::fundosCon('viaje.ver'), self::fundosCon('viaje.corregir'),
-            self::fundosCon('viaje.cancelar'))));
+            self::fundosCon('viaje.cancelar'), self::fundosCon('viaje.regularizar'))));
     }
 
     public static function puede(string $permiso, Viaje $viaje): bool
@@ -102,7 +103,8 @@ class ViajeResource extends Resource
 
     public static function canEdit(Model $record): bool
     {
-        return self::puede('viaje.corregir', $record) || self::puede('viaje.cancelar', $record);
+        return self::puede('viaje.corregir', $record) || self::puede('viaje.cancelar', $record)
+            || self::puede('viaje.regularizar', $record);
     }
 
     public static function canCreate(): bool
@@ -187,7 +189,7 @@ class ViajeResource extends Resource
 
     public static function getRelations(): array
     {
-        return [LotesRelationManager::class, HistorialRelationManager::class];
+        return [LotesRelationManager::class, EvidenciasRelationManager::class, HistorialRelationManager::class];
     }
 
     public static function getPages(): array

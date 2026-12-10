@@ -1,10 +1,10 @@
 # Estado actual del desarrollo
 
-Actualizado: **2026-12-09**. Mantener este archivo al cerrar cada fase o sesión.
+Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión.
 
 ## Fase vigente
-**3.6 — Operaciones en lenguaje natural: implementada (2026-12-09).** La 3.5 (plantillas) quedó en el commit c299919 y
-la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
+**3.7 — Llegadas y seguimiento: implementada (2026-12-10).** La 3.6 (operaciones) quedó en el commit 57bd64e, la 3.5
+(plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
 implementada y sigue pendiente de crear sus 4 workflows en n8n (no había MCP de n8n conectado). 3.0, 3.1 y 3.2 se
 completaron el mismo día.
 
@@ -31,6 +31,26 @@ al confirmar se revisan de nuevo permiso, estado, ventana y placa; motivo con ev
 quedan rechazadas; versión en las acciones de lotes y cancelación del panel; largos acotados). Aceptado: al cambiar
 fundo o destino de un viaje cerrado sin ruta activa, `ruta_id` queda vacío.
 
+Llegadas y seguimiento (3.7, [ADR-018](adr/018-llegadas-y-seguimiento.md)): la foto del conductor por WhatsApp
+confirma la llegada con la hora de envío (no confiable si la recepción se retrasó) y avisa a los suscriptores; con
+varios viajes pregunta a cuál corresponde; después de un cierre automático la foto queda como evidencia tardía y sin
+viaje queda sin asignar con aviso al administrador. Las fotos se validan por su contenido real, se guardan fuera de
+la carpeta pública y solo se ven en el panel con permiso (cada consulta auditada); ninguna pasa por la IA. Tarea de
+seguimiento cada 5 min (`POST /interno/tareas/seguimiento`): LLEGADA_PENDIENTE, recordatorios al conductor, una
+alerta de demora y cierre automático, con parámetros por ruta, destino y fundo, horario e idempotencia; los
+recordatorios ya no suben la versión del viaje (migración 007). Panel: «Regularizar llegada» de viajes cerrados
+automáticamente y fotos de llegada en la ficha del viaje. Workflows `ap__medio_descargar` y `ap__tarea_programada`
+(fuentes validadas con el MCP de n8n, aún no creados). Revisión `qa-seguridad`: 1 alto, 7 medios y 11 bajos. Corregidos: la foto de un segundo
+viaje ya no se suma como adicional al primero; al confirmar se revisa de nuevo que el viaje siga siendo del conductor
+y de un fundo con permiso; una foto que abre una pregunta avisa si dejó sin efecto algo pendiente; las descargas que
+nunca llegan se cierran a los 30 min con pedido de reenvío y alerta; un viaje con error ya no detiene la tarea;
+regularización solo con fotos de la ventana de evidencia tardía y anteriores al siguiente viaje; la vista de fotos
+exige acceso al panel y sesión vigente (si no, vuelve al login) y añade CSP; nueva bandeja «Fotos sin asignar»
+(`evidencia.asignar` global) para revisarlas y descartarlas; duplicado en paralelo, fotos liberadas y conductor
+inactivo bien cerrados; envío con reloj adelantado no deja la llegada en el futuro. Aceptados: regularizar sin
+versión del formulario (bloqueo y estado lo cubren), sin acuse para la misma foto reenviada, y el disparador de la
+007 sube la versión en viajes ya llegados (sentido seguro).
+
 Todo se guarda con los servicios de `app/Dominio` (RN-10: sin autoasignación, solo se concede lo que se tiene, siempre
 un administrador activo; auditoría antes/después). Login con bloqueo por cuenta tras 5 intentos fallidos.
 
@@ -39,18 +59,19 @@ al remitente, interpreta el formato estándar sin IA (con errores leves), pregun
 con código, lotes, historial, cierre automático del viaje anterior de la placa y notificaciones encoladas a los
 suscriptores con permiso. Los mensajes libres van a la IA **simulada** (respuestas de `prompts/camiones/interpretar/mock/`),
 con verificación de evidencia: un valor que no está en el texto nunca llega a la BD.
-Desde la 3.6 también corrige y cancela viajes (por WhatsApp y desde el panel) con las mismas reglas.
-Pruebas: backend 129/129, 1007 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–T08, CA-N01–N19, regresiones y 3.2);
-migraciones 001–006 aplicadas dos veces y CA-B OK en BD desechable; workflows 8/8 con Node
+Desde la 3.6 también corrige y cancela viajes (por WhatsApp y desde el panel) con las mismas reglas, y desde la 3.7
+registra llegadas con fotos y hace el seguimiento y el cierre automático.
+Pruebas: backend 158/158, 1247 aserciones (CA-S01–S11, CA-P01–P11, CA-T01–T08, CA-N01–N19, CA-L01–L10, CA-G01–G09,
+regresiones y 3.2); migraciones 001–007 aplicadas dos veces y CA-B OK en BD desechable; workflows 9/9 con Node
 (normalización de Evolution y CA-S12).
 
 ## Entorno
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 005 aplicadas (la 006 de la fase 3.6, pendiente de tu autorización) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 007 aplicadas (006 y 007 el 2026-12-10, con respaldo `~/respaldos/automation-platform/antes-006-007-20261210-091853.dump` en WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
-| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 129 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 158 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | No instalada (fase 3.10, con autorización) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
@@ -63,13 +84,12 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 ## Próximo paso
 1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
    [backend-operacion.md](backend-operacion.md) §1.
-2. Crear en n8n (inactivos) los 4 workflows de la 3.3 en una sesión con el MCP de n8n conectado, con las credenciales
-   `Backend interno` y `Webhook Evolution` que crees tú en n8n ([workflows-n8n.md](workflows-n8n.md)).
+2. Crear en n8n (inactivos) los 6 workflows de las fases 3.3 y 3.7 (el MCP de n8n ya está conectado), después de que
+   crees en n8n las credenciales `Backend interno`, `Webhook Evolution` y `Evolution API`
+   ([workflows-n8n.md](workflows-n8n.md)).
 3. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-4. Aplicar la migración 006 en la BD del proyecto (con respaldo; sin ella las correcciones por WhatsApp no pueden
-   generar sus mensajes), con tu autorización.
-5. Siguientes fases (3.7, 3.9, 3.10), cada una con tu autorización.
+4. Siguiente fase: 3.8 (monitor y reportes), con tu autorización; luego 3.9 y 3.10.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
@@ -93,10 +113,13 @@ Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisi
   otro fundo, tope de IA con bloqueo y caché de llamadas (3.9).
 - La migración 005 se reescribió después de aplicarla (mismo efecto, sin tabla temporal); no hace falta volver a
   aplicarla en la BD del proyecto.
-- Las fotos de llegada se guardan como `ignorado` hasta la 3.7. Las respuestas complejas a una pregunta de
-  corrección todavía no se envían a la IA con el borrador (RN-4.4): se vuelve a preguntar (ADR-017).
+- Las respuestas complejas a una pregunta de corrección todavía no se envían a la IA con el borrador (RN-4.4): se
+  vuelve a preguntar (ADR-017).
 - Confirmación del usuario para **registros** interpretados por IA (`operaciones.confirmar`) y barrido de mensajes
-  atascados en `procesando` siguen pendientes (tareas programadas, 3.7).
+  atascados en `procesando` (incluida una foto cuya descarga falló en n8n) siguen pendientes.
+- Vincular un conductor a una persona (`panel.catalogos`, pendiente de la 3.4): desde la 3.7 eso solo no basta para
+  registrar llegadas; la persona necesita además `llegada.registrar` (rol CONDUCTOR) sobre el fundo del viaje.
+- Retención de las fotos (12 meses, ADR-008) y respaldo del volumen `media`: tarea de mantenimiento pendiente.
 - Respaldo previo a la 005: `~/respaldos/automation-platform/antes-005-20261209-141939.dump` (WSL).
 - `.env.example` conserva la variable obsoleta `N8N_BASIC_AUTH_ACTIVE` (la regla de seguridad impide que Claude lo
   lea o edite; puedes borrarla a mano).

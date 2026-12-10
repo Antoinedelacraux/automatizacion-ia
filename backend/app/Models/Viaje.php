@@ -43,6 +43,11 @@ class Viaje extends Model
         return $this->hasMany(ViajeLote::class)->where('eliminado', false)->orderBy('orden');
     }
 
+    public function evidencias(): HasMany
+    {
+        return $this->hasMany(Evidencia::class, 'viaje_id')->where('estado', 'asociada');
+    }
+
     public function historial(): HasMany
     {
         return $this->hasMany(ViajeHistorial::class);

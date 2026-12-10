@@ -1,6 +1,6 @@
-import { workflow, node, trigger, sticky, expr, newCredential } from '@n8n/workflow-sdk';
+import { workflow, node, trigger, sticky, expr, newCredential, switchCase } from '@n8n/workflow-sdk';
 
-// Entrada de WhatsApp (fase 3.3). Solo integra: normaliza el webhook de Evolution (C1 → C2), lo entrega al backend y
+// Entrada de WhatsApp (fases 3.3 y 3.7). Solo integra: normaliza el webhook de Evolution (C1 → C2), lo entrega al backend y
 // ejecuta la AccionSiguiente (C3). Sin reglas de negocio, teléfonos, claves ni IDs de negocio (CA-S12).
 // El bloque entre los marcadores <normalizar> se prueba con Node en tests/workflows/.
 
@@ -104,22 +104,60 @@ const backend = node({
   output: [{ inbound_message_id: 1, accion: 'ninguna', motivo: 'irrelevante', pedido_ia: null, medio: null }],
 });
 
-const soloIA = node({
-  type: 'n8n-nodes-base.filter', version: 2.2,
+// AccionSiguiente (C3): `ninguna` no sale por ninguna rama (sin fallback)
+const accion = switchCase({
+  version: 3.2,
   config: {
-    name: '¿Interpretar con IA?',
+    name: 'Acción siguiente',
     parameters: {
-      conditions: {
-        options: { caseSensitive: true, typeValidation: 'strict', version: 2 },
-        combinator: 'and',
-        conditions: [{ id: 'c1', leftValue: expr('{{ $json.accion }}'), rightValue: 'interpretar_ia',
-          operator: { type: 'string', operation: 'equals' } }],
+      rules: {
+        values: [
+          { outputKey: 'interpretar_ia', conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict' },
+            conditions: [{ leftValue: expr('{{ $json.accion }}'), rightValue: 'interpretar_ia', operator: { type: 'string', operation: 'equals' } }],
+            combinator: 'and' } },
+          { outputKey: 'descargar_medio', conditions: { options: { caseSensitive: true, leftValue: '', typeValidation: 'strict' },
+            conditions: [{ leftValue: expr('{{ $json.accion }}'), rightValue: 'descargar_medio', operator: { type: 'string', operation: 'equals' } }],
+            combinator: 'and' } },
+        ],
       },
       options: {},
     },
     position: [960, 300],
   },
-  output: [{ accion: 'interpretar_ia', pedido_ia: { llamada_id: 1, modo: 'mock' } }],
+});
+
+const prepararMedio = node({
+  type: 'n8n-nodes-base.set', version: 3.4,
+  config: {
+    name: 'Preparar medio',
+    parameters: {
+      mode: 'manual',
+      includeOtherFields: false,
+      assignments: {
+        assignments: [
+          { id: 'm1', name: 'inbound_message_id', value: expr('{{ $json.inbound_message_id }}'), type: 'number' },
+          { id: 'm2', name: 'provider_message_id', value: expr('{{ $json.medio.provider_message_id }}'), type: 'string' },
+          { id: 'm3', name: 'instancia', value: expr("{{ $('Normalizar mensaje').item.json.instancia }}"), type: 'string' },
+        ],
+      },
+    },
+    position: [1200, 460],
+  },
+  output: [{ inbound_message_id: 1, provider_message_id: 'PRUEBA1', instancia: 'bot-prueba' }],
+});
+
+const medio = node({
+  type: 'n8n-nodes-base.executeWorkflow', version: 1.2,
+  config: {
+    name: 'Descargar medio (ap__medio_descargar)',
+    parameters: {
+      source: 'database',
+      workflowId: { __rl: true, mode: 'list', value: '', cachedResultName: 'ap__medio_descargar' },
+      options: { waitForSubWorkflow: false },
+    },
+    position: [1440, 460],
+  },
+  output: [{}],
 });
 
 const ia = node({
@@ -132,12 +170,12 @@ const ia = node({
       workflowId: { __rl: true, mode: 'list', value: '', cachedResultName: 'ap__ia_interpretar' },
       options: { waitForSubWorkflow: false },
     },
-    position: [1200, 300],
+    position: [1200, 140],
   },
   output: [{}],
 });
 
-const nota = sticky('## ap__wa_entrada (fase 3.3)\nNormaliza el webhook de Evolution y lo entrega al backend. '
+const nota = sticky('## ap__wa_entrada (fases 3.3 y 3.7)\nNormaliza el webhook de Evolution y lo entrega al backend. '
   + 'El backend decide todo y encola las respuestas; este workflow nunca responde al usuario. '
   + 'Credenciales: «Webhook Evolution» (header) y «Backend interno» (Bearer).', [webhook, normalizar, backend], { color: 4 });
 
@@ -147,6 +185,7 @@ export default workflow('ap-wa-entrada', 'ap__wa_entrada', {
   .add(webhook)
   .to(normalizar)
   .to(backend)
-  .to(soloIA)
-  .to(ia)
+  .to(accion
+    .onCase(0, ia)
+    .onCase(1, prepararMedio.to(medio)))
   .add(nota);

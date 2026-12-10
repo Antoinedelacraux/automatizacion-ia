@@ -22,6 +22,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // En el sitio interno solo existe /interno. El límite de peticiones (throttle:interno) se aplica después del
         // token, para que peticiones sin token no agoten el cupo de n8n (AppServiceProvider).
         $middleware->prepend(\App\Http\Middleware\SoloApiEnSitioInterno::class);
+        // Rutas propias fuera de Filament (p. ej. /evidencias/{id}): una sesión invalidada vuelve al login del panel
+        $middleware->redirectGuestsTo(fn () => route('filament.panel.auth.login'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

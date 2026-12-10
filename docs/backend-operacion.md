@@ -1,4 +1,4 @@
-# Operación del backend y el panel (fases 3.2 a 3.6)
+# Operación del backend y el panel (fases 3.2 a 3.7)
 
 Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
 Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
@@ -19,9 +19,13 @@ La migración SQL `004_panel_referencias.sql` (permiso `REFERENCES` sobre `iam.p
 `php artisan migrate`; en la BD del proyecto ya lo está (2026-12-09).
 
 La fase 3.6 agrega `006_plantillas_operaciones.sql` (plantillas por defecto de confirmación, corrección y cancelación;
-idempotente, solo inserta lo que falta). En la BD del proyecto **aún no está aplicada**: sin ella, una corrección por
-WhatsApp falla al generar el mensaje. Se aplica con respaldo previo y tu autorización (ver
+idempotente, solo inserta lo que falta). Aplicada en la BD del proyecto el 2026-12-10 (con respaldo previo, ver
 [base-datos-operacion.md](base-datos-operacion.md)).
+
+La fase 3.7 agrega `007_llegadas_seguimiento.sql`: plantillas de llegada, acuse, recordatorio, alerta de demora y
+cierre automático, variables del acuse y el disparador de versión que ignora las columnas de seguimiento. Aplicada
+en la BD del proyecto el 2026-12-10, junto con la 006. Las fotos se guardan en el
+volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 
 El contenedor monta el código en solo lectura; Apache escribe únicamente en `storage/` y `bootstrap/cache/`.
 `scripts/app.sh` crea el volumen `automation-platform_app_vendor` antes que Compose, así que Compose avisará de que
@@ -60,6 +64,8 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Operaciones\ServicioOperaciones` | Ejecutor de correcciones y cancelaciones (RN-3): permiso por fundo, estado y ventana; plan concreto; confirmación; aplicación idempotente, todo o nada, conflicto por versión; historial por campo; notificaciones; rechazos auditados ([ADR-017](adr/017-ejecutor-de-operaciones.md)) | CA-N02–N16, N19 |
 | `Operaciones\ResolutorViaje` | Referencia al viaje: código → placa → «ese viaje» (30 min) → único abierto | CA-N04, N05 |
 | `Entrada\FlujoOperaciones` / `Interpretacion\ParserOperaciones` | Conversaciones `elegir_viaje`, `faltan_datos` y `confirmar_operaciones` sin IA; `CORREGIR …` / `CANCELAR …` | CA-N03, N09, N17 |
+| `Llegadas\ServicioLlegadas` | Fotos de llegada (RN-5): validación por contenido, SHA-256, guardado fuera de lo público, asociación (1 viaje, elección, adicional, tardía, sin asignar), hora de envío y confiabilidad; regularización (RN-7); permiso para ver fotos ([ADR-018](adr/018-llegadas-y-seguimiento.md)) | CA-L01–L10 |
+| `Llegadas\ServicioSeguimiento` | Tarea cada 5 min (RN-6): LLEGADA_PENDIENTE, recordatorios, alerta, cierre; parámetros por ruta → destino → fundo; candado y `SKIP LOCKED`; idempotente | CA-G01–G09 |
 | `Personas\ServicioPersonas` | Alta y edición de personas con números, roles, permisos especiales y suscripciones en una transacción; RN-10 (sin autoasignación, solo se concede lo que se tiene, siempre un administrador activo); al desactivar cancela envíos pendientes y conversaciones; actividad | CA-P03–P06, P09, P11 |
 | `Permisos\ServicioMatriz` | Matriz rol × permiso (requiere `panel.permisos` y `panel.roles.admin`; ADMIN inmutable) y permisos efectivos | CA-P07 |
 | `Catalogos\ServicioCatalogos` | Fundos, destinos, rutas, variedades, vehículos y conductores: normalización, unicidad de código y alias, auditoría; sin borrado | CA-P02 |
@@ -72,7 +78,9 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | Fundos, destinos, rutas, variedades, vehículos, conductores | `/fundos`, `/destinos`, `/rutas`, `/variedades`, `/vehiculos`, `/conductores` | `panel.catalogos` |
 | Parámetros | `/parametros` | `panel.parametros` |
 | Plantillas | `/plantillas` | cualquiera de `panel.plantillas.editar`, `.publicar`, `.prueba` (cada acción exige el suyo) |
-| Viajes (fase 3.6) | `/viajes`, `/viajes/{id}/corregir` | lista: `viaje.ver`, `viaje.corregir` o `viaje.cancelar` sobre el fundo; corregir datos y lotes: `viaje.corregir`; cancelar: `viaje.cancelar` |
+| Viajes (fases 3.6 y 3.7) | `/viajes`, `/viajes/{id}/corregir` | lista: `viaje.ver`, `viaje.corregir`, `viaje.cancelar` o `viaje.regularizar` sobre el fundo; corregir datos y lotes: `viaje.corregir`; cancelar: `viaje.cancelar`; regularizar llegada: `viaje.regularizar`; pestaña de fotos: `evidencia.ver` |
+| Fotos sin asignar (fase 3.7) | `/fotos-sin-asignar` | `evidencia.asignar` con alcance global; descartar con motivo (auditado) |
+| Foto de evidencia (fase 3.7) | `/evidencias/{id}` | sesión del panel; `evidencia.ver` sobre el fundo del viaje (o `viaje.regularizar` para una foto candidata); cada consulta auditada |
 
 El inicio de sesión bloquea una cuenta 15 minutos tras 5 intentos fallidos con su correo (además del límite por IP).
 Ninguna pantalla borra: se desactiva ([ADR-015](adr/015-panel-de-administracion.md)).
@@ -88,6 +96,8 @@ validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middlewa
 | `POST /interno/mensajes` | MensajeEntrante (C2) → AccionSiguiente (C3) con `motivo`. Idempotente por `(canal, instancia, provider_message_id)` |
 | `POST /interno/ia/resultado` | Resultado de un PedidoIA (C4). Un solo resultado por `llamada_id` (`aceptado:false` si se repite; 404 si no existe) |
 | `POST /interno/errores` | `{workflow, nodo?, mensaje, ejecucion_id}` desde `ap__error_handler` → `core.error_log` y una `sistema.alerta` por ejecución |
+| `POST /interno/evidencias` | Multipart (C8): `inbound_message_id`, `mime`, `archivo`. 422 si el archivo no es una imagen válida o el mensaje no espera medio; idempotente por mensaje y por SHA-256 |
+| `POST /interno/tareas/seguimiento` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, resumen}`; usa el reloj del backend |
 | `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
 
 Desde n8n la URL base es `http://app:8080/interno`. El contenedor monta `prompts/` y `schemas/` en solo lectura en

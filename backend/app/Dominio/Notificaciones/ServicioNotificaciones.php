@@ -26,7 +26,8 @@ class ServicioNotificaciones
      *
      * @return bool true si se encoló (false si ya existía o no hay identidad de destino)
      */
-    public function alActor(string $tipo, int $personaId, ?int $identidadId, string $referencia, array $datos, ?string $viajeId = null): bool
+    public function alActor(string $tipo, int $personaId, ?int $identidadId, string $referencia, array $datos, ?string $viajeId = null,
+                            ?int $fundoId = null): bool
     {
         $identidad = $identidadId !== null
             ? DB::table('iam.identidades')->where('id', $identidadId)->where('activo', true)->first()
@@ -36,7 +37,7 @@ class ServicioNotificaciones
             return false;
         }
 
-        return $this->encolar($tipo, $personaId, (int) $identidad->id, $identidad->canal, $referencia, $datos, $viajeId);
+        return $this->encolar($tipo, $personaId, (int) $identidad->id, $identidad->canal, $referencia, $datos, $viajeId, $fundoId);
     }
 
     /**

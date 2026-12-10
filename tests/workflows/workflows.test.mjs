@@ -89,6 +89,24 @@ test('despachador dry_run: todo se informa como simulado con su intento', () => 
   assert.deepEqual(ejecutar(simular, [{ mensajes: [] }]), []);
 });
 
+test('medio: solo imágenes permitidas pasan como binario (fase 3.7)', () => {
+  const js = codigo('workflows/flows/ap__medio_descargar.sdk.js', 'A_BINARIO');
+  const correr = (items) => {
+    const $input = { all: () => items.map((json) => ({ json })) };
+    const $ = () => ({ item: { json: { inbound_message_id: 7 } } });
+    return new Function('$input', '$', js)($input, $);
+  };
+  const [ok] = correr([{ base64: 'data:image/png;base64,iVBORw0KGgo=', mimetype: 'image/png' }]);
+  assert.deepEqual(ok.json, { inbound_message_id: 7, mime: 'image/png', omitido: false });
+  assert.equal(ok.binary.archivo.data, 'iVBORw0KGgo=');
+  assert.equal(ok.binary.archivo.fileName, 'evidencia.png');
+  for (const malo of [{ base64: 'QUJD', mimetype: 'application/pdf' }, { base64: '', mimetype: 'image/jpeg' }, {}]) {
+    const [r] = correr([malo]);
+    assert.equal(r.json.omitido, true);
+    assert.equal(r.binary, undefined);
+  }
+});
+
 test('manejador de errores: mapea la ejecución fallida', () => {
   const mapear = codigo('workflows/core/ap__error_handler.sdk.js', 'MAPEAR');
   const [e] = ejecutar(mapear, [{ workflow: { name: 'ap__wa_entrada' }, execution: { id: '91', lastNodeExecuted: 'Entregar al backend', error: { message: 'x'.repeat(3000) } } }]);

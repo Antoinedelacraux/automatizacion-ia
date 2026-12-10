@@ -2,13 +2,18 @@
 
 namespace App\Filament\Resources\Viajes\Pages;
 
+use App\Dominio\DatosInvalidos;
+use App\Dominio\Llegadas\ServicioLlegadas;
 use App\Dominio\Operaciones\ResolutorViaje;
 use App\Dominio\Texto\Normalizador;
 use App\Filament\Resources\Viajes\ViajeResource;
 use App\Models\Viaje;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
+use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
@@ -126,6 +131,52 @@ class CorregirViaje extends EditRecord
                         [ViajeResource::op('cancelar_viaje', motivo: $data['motivo'])], $data['motivo'], (int) $data['version']);
                     $this->redirect(ViajeResource::getUrl('edit', ['record' => $this->record]));
                 }),
+            $this->regularizar(),
         ];
+    }
+
+    /**
+     * RN-7: regularización de un viaje cerrado automáticamente, con una foto tardía o sin asignar del conductor
+     * (hora de envío, no confiable salvo hora comprobada) o, sin foto, con la hora comprobada y el motivo (CA-L09).
+     */
+    private function regularizar(): Action
+    {
+        $llegadas = app(ServicioLlegadas::class);
+        $evidencias = function () use ($llegadas): array {
+            $v = DB::table('transporte.viajes')->where('id', $this->record->id)->first();
+            $opciones = [];
+            foreach ($llegadas->evidenciasParaRegularizar($v) as $e) {
+                $opciones[$e->id] = 'Foto enviada el '.CarbonImmutable::parse($e->enviado_en)->setTimezone('America/Lima')->format('d/m/Y H:i')
+                    .($e->estado === 'tardia' ? ' (tardía)' : ' (sin asignar)');
+            }
+
+            return $opciones;
+        };
+
+        return Action::make('regularizar')->label('Regularizar llegada')->icon(Heroicon::OutlinedCheckBadge)->color('warning')
+            ->visible(fn () => $this->record->estado === 'CERRADO_AUTOMATICAMENTE' && ViajeResource::puede('viaje.regularizar', $this->record))
+            ->modalDescription('El viaje pasa a LLEGADA CONFIRMADA marcado como regularizado. Con foto, la hora es la de envío y queda como no confiable salvo que indiques una hora comprobada (RN-7).')
+            ->schema(fn () => [
+                Radio::make('evidencia_id')->label('Foto de llegada')->options($evidencias())
+                    ->descriptions(collect($evidencias())->map(fn ($t, $id) => new \Illuminate\Support\HtmlString(
+                        '<a class="underline" target="_blank" rel="noopener" href="'.e(route('evidencia.ver', ['evidencia' => $id, 'viaje' => $this->record->id])).'">Ver foto</a>'))->all())
+                    ->helperText($evidencias() === [] ? 'No hay fotos tardías ni sin asignar del conductor: indica la hora comprobada.' : null),
+                DateTimePicker::make('hora')->label('Hora de llegada comprobada (opcional con foto)')->seconds(false)
+                    ->timezone('America/Lima'),
+                Textarea::make('motivo')->label('Motivo')->required()->minLength(5)->maxLength(300),
+            ])
+            ->action(function (array $data) use ($llegadas): void {
+                try {
+                    $llegadas->regularizar((string) $this->record->id, $data['evidencia_id'] ?? null,
+                        empty($data['hora']) ? null : CarbonImmutable::parse($data['hora'], 'America/Lima'),
+                        (string) $data['motivo'], (int) auth()->user()->persona_id, request()->ip());
+                } catch (DatosInvalidos $e) {
+                    Notification::make()->title('No se pudo regularizar')->body(implode(' ', $e->errores))->danger()->send();
+
+                    throw new Halt;
+                }
+                Notification::make()->title('Llegada regularizada')->success()->send();
+                $this->redirect(ViajeResource::getUrl('edit', ['record' => $this->record]));
+            });
     }
 }
