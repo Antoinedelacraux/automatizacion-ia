@@ -30,6 +30,8 @@ volumen `media` (`MEDIA_ROOT`, tamaño máximo `MEDIA_MAX_MB`, 10 por defecto).
 La fase 3.10 agrega `009_recuperacion_whatsapp.sql` (parámetros `automatizacion.recuperacion.activa`,
 `recuperacion.ventana_min`, `recuperacion.margen_min`); aplicada en la BD del proyecto el 2026-12-10 (respaldo
 `antes-009-20261210-121959.dump`). Evolution: [evolution-operacion.md](evolution-operacion.md).
+La tarea de mantenimiento y presupuesto (ADR-021) agrega `010_mantenimiento_presupuesto.sql` (5 parámetros); **pendiente de
+aplicar** con tu autorización: respaldo y `RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/010_mantenimiento_presupuesto.sql`.
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10
@@ -117,6 +119,8 @@ validar el token. En el puerto 8080 solo existe `/interno` (Apache y el middlewa
 | `POST /interno/recuperacion/ventana` | `{}` (C11) → `{activa, ejecucion_id?, desde?, hasta?, motivo?}` en UTC según `recuperacion.*`; abre la corrida |
 | `POST /interno/recuperacion/faltantes` | `{ejecucion_id, canal, instancia, ids[≤1000], truncado?}` (C11) → `{faltantes[≤200]}`: ids no recibidos o en `recibido` hace < 30 min; cierra la corrida |
 | `POST /interno/tareas/consolidado` | `{ejecutada_en?}` (C10) → `{estado: ok\|omitida, motivo?, resumen?}`; envía el consolidado una vez al día desde la hora configurada |
+| `POST /interno/tareas/presupuesto` | `{ejecutada_en?}` (C10) → alertas de gasto de la IA, apagado al tope mensual y reactivación del mes nuevo (RN-9.5, ADR-021) |
+| `POST /interno/tareas/mantenimiento` | `{ejecutada_en?}` (C10) → conversaciones vencidas, mensajes atascados y, una vez al día, purgas de retención y `evolution.corte_epoch` (ADR-021) |
 | `POST /interno/salida/{id}/resultado` | `{estado: enviado\|simulado\|error_transitorio\|error_permanente, intento, provider_message_id (obligatorio si enviado), error?}`. `intento` es el que devolvió `reclamar`; un resultado de otro intento se ignora (`aceptado:false`) |
 
 Desde n8n la URL base es `http://app:8080/interno`. El contenedor monta `prompts/` y `schemas/` en solo lectura en

@@ -114,7 +114,7 @@ ficticios; los valores entre paréntesis son parámetros editables desde el pane
 | RN-9.2 | Antes de llamar: caché por hash; si el gasto del día o del mes alcanza el tope, no se llama y se pide al usuario el formato estándar |
 | RN-9.3 | Salida inválida: 1 reintento con el error; si vuelve a fallar, se pide al usuario que reformule |
 | RN-9.4 | Todo valor nuevo debe aparecer en el texto del mensaje (o en la respuesta de la conversación); si no, se anula y se pregunta |
-| RN-9.5 | Al 50, 80 y 100 % del tope mensual se alerta; al 100 % se desactiva `automatizacion.ia.activa`, que se reactiva sola el día 1 (`ia.reactivar_cada_mes`) |
+| RN-9.5 | Al 50, 80 y 100 % del tope mensual se alerta; al 100 % se desactiva `automatizacion.ia.activa`, que se reactiva sola el día 1 (`ia.reactivar_cada_mes`) si la apagó el tope y nadie la tocó después; antes, solo subiendo el tope (ADR-021) |
 | RN-9.6 | Máximo 30 llamadas a la IA por persona y día (`ia.max_llamadas_persona_dia`); superado, se pide el formato estándar |
 | RN-9.7 | Un registro en texto libre con más de 12 lotes no va a la IA: se pide el formato estándar. `max_tokens` = mín(3 000, 800 + 120 × lotes detectados) |
 | RN-9.8 | Dos mensajes idénticos simultáneos comparten la caché: el backend toma un bloqueo por `input_hash` antes de pedir la llamada |

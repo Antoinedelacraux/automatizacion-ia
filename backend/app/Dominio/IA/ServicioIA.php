@@ -40,12 +40,12 @@ class ServicioIA
             return 'muchos_lotes';
         }
         $hoy = CarbonImmutable::now('America/Lima')->startOfDay();
-        $llamadasHoy = DB::table('ia.llamadas')->where('persona_id', $personaId)->where('created_at', '>=', $hoy)->count();
+        $llamadasHoy = DB::table('ia.llamadas')->where('persona_id', $personaId)->where('created_at', '>=', $hoy->toIso8601String())->count();
         if ($llamadasHoy >= (int) $this->parametros->valor('ia.max_llamadas_persona_dia')) {
             return 'limite_persona';
         }
-        $gastoDia = (float) DB::table('ia.llamadas')->where('created_at', '>=', $hoy)->sum('costo_usd');
-        $gastoMes = (float) DB::table('ia.llamadas')->where('created_at', '>=', $hoy->startOfMonth())->sum('costo_usd');
+        $gastoDia = (float) DB::table('ia.llamadas')->where('created_at', '>=', $hoy->toIso8601String())->sum('costo_usd');
+        $gastoMes = (float) DB::table('ia.llamadas')->where('created_at', '>=', $hoy->startOfMonth()->toIso8601String())->sum('costo_usd');
         if ($gastoDia >= (float) $this->parametros->valor('ia.presupuesto.diario_usd')
             || $gastoMes >= (float) $this->parametros->valor('ia.presupuesto.mensual_usd')) {
             return 'presupuesto';

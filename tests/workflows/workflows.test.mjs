@@ -179,6 +179,17 @@ test('recuperación: se reinyectan solo los faltantes y la entrada los normaliza
   assert.equal(ejecutar(normalizar, [fixture('texto')])[0].recuperado, undefined, 'un mensaje normal no lo lleva');
 });
 
+test('tareas programadas: sigue con el mantenimiento si todo salió bien y falla si alguna tarea falló', () => {
+  const comprobar = codigo('workflows/flows/ap__tarea_programada.sdk.js', 'COMPROBAR');
+  const ok = { estado: 'ok' };
+  const mant = { estado: 'ok', resumen: {}, evolution: { corte: '2026-11-21T08:00:00Z', corte_epoch: 1795248000 } };
+  const nodos = { 'Presupuesto de IA': [ok], 'Seguimiento de viajes': [ok], 'Consolidado diario': [{ estado: 'omitida' }], Mantenimiento: [mant] };
+  assert.deepEqual(ejecutar(comprobar, [mant], nodos), [mant]);
+  assert.throws(() => ejecutar(comprobar, [mant], { ...nodos, 'Seguimiento de viajes': [{ error: { message: 'timeout' } }] }),
+    /Seguimiento de viajes/);
+  assert.throws(() => ejecutar(comprobar, [mant], { ...nodos, 'Presupuesto de IA': [{}] }), /Presupuesto de IA/);
+});
+
 test('CA-S12: los workflows no contienen teléfonos, claves, IDs de negocio ni envíos reales', () => {
   const archivos = ['workflows/core', 'workflows/flows'].flatMap((d) =>
     readdirSync(join(raiz, d)).filter((f) => f.endsWith('.sdk.js')).map((f) => `${d}/${f}`));

@@ -4,6 +4,8 @@ Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión
 
 ## Fase vigente
 **3.10 — Evolution API real: implementada (2026-12-10); falta tu puesta en marcha y la verificación con el número.**
+Después de la 3.10: tareas de mantenimiento y de presupuesto de la IA (ADR-021) implementadas el 2026-12-10; la
+migración 010 queda pendiente de aplicar con tu autorización.
 La 3.8 (monitor y reportes) quedó en el commit 30281dc (migración 008 aplicada), la 3.7 (llegadas y seguimiento) en el commit
 c581ed9, la 3.6 (operaciones) en 57bd64e, la 3.5
 (plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
@@ -103,13 +105,37 @@ real), los medios M1, M2, M4 y M5 y los bajos B1–B5, B7–B9. Quedan documenta
 Evolution (M3, en la tarea de mantenimiento), recuperación de toda instancia conectada (B6) y `.env.example` sin las
 claves nuevas (Claude no puede leerlo ni editarlo).
 
+Mantenimiento y presupuesto ([ADR-021](adr/021-mantenimiento-y-presupuesto.md)): `ap__tarea_programada` llama cada
+5 min a `/interno/tareas/presupuesto` (alertas al 50, 80 y 100 % del tope mensual y al tope diario, una sola vez;
+apagado de la IA al 100 %; reactivación el mes siguiente solo si la apagó la tarea y nadie la tocó) y a
+`/interno/tareas/mantenimiento` (conversaciones vencidas cerradas con aviso a la persona, RN-4.2; mensajes atascados más
+de 60 min pasan a error con una alerta; una vez al día desde las 03:00, purgas de retención del payload crudo, la cola
+cerrada, las llamadas a la IA, los errores y las ejecuciones). n8n borra después los mensajes de la BD de Evolution
+anteriores al corte que da el backend (7 días; credencial Postgres «Evolution BD»). Migración 010 (5 parámetros) lista,
+sin aplicar. Probado: 191 pruebas del backend (1524 aserciones), 14 de workflows, migraciones 001–010 dos veces, el
+workflow con `validate_workflow` y la consulta de purga en un PostgreSQL desechable (cascada a `MessageUpdate`).
+Revisión `qa-seguridad`: sin altos, 4 medios y 9 bajos.
+- Medios corregidos:
+  - Una tarea que falla ya no detiene a las demás, y la ejecución igual queda en error para que llegue el aviso.
+  - La alerta del 100 % ahora dice que la IA se reactiva subiendo el tope mensual.
+  - Cada conversación vencida se cierra en su propia transacción, junto con su mensaje de origen.
+  - La retención mínima de la cola y de los registros es de 62 días, para que las alertas mensuales no se repitan.
+- Bajos corregidos:
+  - Como máximo una alerta de atascados por hora.
+  - Purga de las llamadas a la IA y de las ejecuciones en cualquier estado.
+  - Día y mes de Lima en las consultas de gasto (también en `ServicioIA`).
+  - Un tope 0 cuenta como tope alcanzado.
+  - El texto de la alerta aclara si la IA ya estaba apagada a mano.
+- Bajos aceptados (en el ADR): la purga de Evolution sin índice, el rol dueño en la credencial y los avisos fuera de
+  horario.
+
 ## Entorno
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
 | PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 009 aplicadas (009 el 2026-12-10 con `antes-009-20261210-121959.dump`) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
-| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 183 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
+| Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 191 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | Preparada, sin instalar: servicio `evolution` (v2.3.8 fijada por digest, perfil `whatsapp`) en compose; probada en contenedores desechables (sin número vinculado). Instalación y vinculación según [evolution-operacion.md](evolution-operacion.md) |
 | Claude API | Sin clave configurada (fase 3.9, con autorización) |
 | Modos | `AI_MODE=mock`, `WHATSAPP_MODE=dry_run` |
@@ -122,22 +148,21 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 ## Próximo paso
 1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
    [backend-operacion.md](backend-operacion.md) §1.
-2. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
-   de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution` y `Evolution API`
+2. Aplicar la migración 010 (mantenimiento y presupuesto), con respaldo y tu autorización.
+3. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
+   de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution`, `Evolution API` y `Evolution BD`
    ([workflows-n8n.md](workflows-n8n.md), [evolution-operacion.md](evolution-operacion.md) §1.6).
-3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
+4. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
    ([evolution-operacion.md](evolution-operacion.md)). Agrega a `.env.example` `EVOLUTION_DB_PASSWORD` y
    `WA_WEBHOOK_TOKEN` (sin valores).
-4. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
+5. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-5. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
-6. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
+6. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
+7. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
    necesita además tu autorización escrita.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
 ## Pendientes conocidos
-- Purga de los mensajes que guarda Evolution en su BD (ADR-020, QA 3.10 M3): agregarla a la tarea de mantenimiento
-  (`ap__tarea_programada`, 03:00), junto con la de `core.inbound_messages`.
 - Revisión `qa-seguridad` de la 3.4: 2 altos, 3 medios y 5 bajos. Corregidos: quien tiene algo que el gestor no
   tiene (o es ADMIN) solo admite cambios de nombre y notas sin `panel.roles.admin` (evita ponerle un número propio a
   un administrador, dejarlo sin acceso con «denegar» o desactivarlo); siempre queda una persona activa que puede
@@ -160,11 +185,12 @@ Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisi
   aplicarla en la BD del proyecto.
 - Las respuestas complejas a una pregunta de corrección todavía no se envían a la IA con el borrador (RN-4.4): se
   vuelve a preguntar (ADR-017).
-- Confirmación del usuario para **registros** interpretados por IA (`operaciones.confirmar`) y barrido de mensajes
-  atascados en `procesando` (incluida una foto cuya descarga falló en n8n) siguen pendientes.
+- Confirmación del usuario para **registros** interpretados por IA (`operaciones.confirmar`) sigue pendiente. Los
+  mensajes atascados ya pasan a error con alerta (ADR-021), pero no se reprocesan solos.
 - Vincular un conductor a una persona (`panel.catalogos`, pendiente de la 3.4): desde la 3.7 eso solo no basta para
   registrar llegadas; la persona necesita además `llegada.registrar` (rol CONDUCTOR) sobre el fundo del viaje.
-- Retención de las fotos (12 meses, ADR-008) y respaldo del volumen `media`: tarea de mantenimiento pendiente.
+- Retención de las fotos (12 meses, ADR-008) y respaldo del volumen `media`: fuera de ADR-021, pendientes.
+- Chats y contactos que guarda Evolution (mínimos por configuración): sin purga propia (ADR-021, QA B8).
 - Respaldo previo a la 005: `~/respaldos/automation-platform/antes-005-20261209-141939.dump` (WSL).
 - `.env.example` conserva la variable obsoleta `N8N_BASIC_AUTH_ACTIVE` (la regla de seguridad impide que Claude lo
   lea o edite; puedes borrarla a mano).

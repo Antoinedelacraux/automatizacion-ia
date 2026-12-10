@@ -20,6 +20,8 @@ proyecto**. Los pasos que leen `.env` los ejecuta el usuario (Claude no lee `.en
    - `Evolution API`: nombre `apikey`, valor = `EVOLUTION_API_KEY`.
    - `Webhook Evolution`: nombre `X-Webhook-Token`, valor = `WA_WEBHOOK_TOKEN`.
    - `Backend interno`: nombre `Authorization`, valor = `Bearer ` + `INTERNAL_API_TOKEN`.
+   - `Evolution BD` (tipo **Postgres**, para la purga diaria de `ap__tarea_programada`, ADR-021): host `postgres`,
+     puerto `5432`, base `evolution`, usuario `evolution`, contraseña = `EVOLUTION_DB_PASSWORD`, SSL desactivado.
 7. **Workflows**: crear y publicar `ap__wa_entrada`, `ap__medio_descargar`, `ap__wa_recuperar` (y los demás del
    catálogo) con tu autorización ([workflows-n8n.md](workflows-n8n.md)); en cada uno, Settings → Error workflow =
    `ap__error_handler`.

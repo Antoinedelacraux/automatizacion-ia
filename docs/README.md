@@ -47,3 +47,4 @@
 | 018 | [Llegadas con fotos, seguimiento programado y regularización](adr/018-llegadas-y-seguimiento.md) | Aceptada |
 | 019 | [Monitor, mensajería y consolidado diario](adr/019-monitor-y-reportes.md) | Aceptada |
 | 020 | [Evolution API real: versión, instancia, webhook y recuperación](adr/020-evolution-api-real.md) | Aceptada |
+| 021 | [Tareas de mantenimiento y de presupuesto de la IA](adr/021-mantenimiento-y-presupuesto.md) | Aceptada |

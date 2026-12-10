@@ -148,6 +148,17 @@ Si la automatización está desactivada: `{ "estado": "omitida" }`.
 `{ "estado": "ok", "resumen": { "fecha": "2026-11-28", "destinatarios": 2, "mensajes": 2 } }` o
 `{ "estado": "omitida", "motivo": "automatizacion_desactivada" | "antes_de_la_hora" | "ya_enviado" | "otra_ejecucion_en_curso" }`.
 
+`POST /interno/tareas/presupuesto` (ADR-021) `{ "ejecutada_en": "…" }` → `{ "estado": "ok", "resumen": { "mes": "2026-11",
+"gasto_mes_usd": 16.0, "gasto_dia_usd": 0.4, "pct_mes": 80.0, "alertas": ["mes:50", "mes:80"], "apagada": null,
+"reactivada": false } }` (`alertas`: las encoladas en esta corrida; `apagada`: el mes, si la apagó ahora) o
+`{ "estado": "omitida", "motivo": "otra_ejecucion_en_curso" }`.
+
+`POST /interno/tareas/mantenimiento` (ADR-021) `{ "ejecutada_en": "…" }` → `{ "estado": "ok", "resumen": {
+"conversaciones_vencidas": 1, "atascados": 0 } }`; en la primera corrida del día desde `mantenimiento.hora` el resumen
+suma `fecha_purga`, `payload_crudo`, `cola`, `ia_llamadas`, `errores`, `ejecuciones` (filas purgadas) y la respuesta
+agrega `"evolution": { "corte": "2026-11-21T08:00:00Z", "corte_epoch": 1795248000 }` para que n8n purgue la BD de
+Evolution. `{ "estado": "omitida", "motivo": "automatizacion_desactivada" | "otra_ejecucion_en_curso" }`.
+
 ## C11. Recuperación de mensajes perdidos (fase 3.10, ADR-020)
 `POST /interno/recuperacion/ventana` `{}` → `{ "activa": true, "ejecucion_id": 41, "desde": "2026-12-10T11:30:00Z",
 "hasta": "2026-12-10T14:25:00Z" }` (UTC; `hasta` deja fuera los últimos `recuperacion.margen_min`; abre la corrida) o

@@ -15,6 +15,7 @@ class ServicioMonitor
 {
     /** Tareas programadas que se muestran en Sistema (ADR-011, ADR-019). */
     public const TAREAS = ['seguimiento' => 'Seguimiento (cada 5 min)', 'consolidado' => 'Consolidado diario',
+        'presupuesto' => 'Presupuesto de IA (cada 5 min)', 'mantenimiento' => 'Mantenimiento y retención',
         'recuperacion' => 'Recuperación de WhatsApp (cada 10 min)'];
 
     public function __construct(private readonly ServicioParametros $parametros) {}

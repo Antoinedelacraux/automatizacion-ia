@@ -19,5 +19,7 @@ Route::post('/errores', ErroresController::class);
 Route::post('/evidencias', EvidenciasController::class);
 Route::post('/tareas/seguimiento', [TareasController::class, 'seguimiento']);
 Route::post('/tareas/consolidado', [TareasController::class, 'consolidado']);
+Route::post('/tareas/presupuesto', [TareasController::class, 'presupuesto']);
+Route::post('/tareas/mantenimiento', [TareasController::class, 'mantenimiento']);
 Route::post('/recuperacion/ventana', [RecuperacionController::class, 'ventana']);
 Route::post('/recuperacion/faltantes', [RecuperacionController::class, 'faltantes']);
