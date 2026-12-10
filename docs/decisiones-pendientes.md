@@ -1,15 +1,19 @@
 # Decisiones pendientes
 
-Actualizado: 2026-12-09. Ese día aprobaste la arquitectura v2 (fase 3.0) con los valores por defecto de D-01 a D-18.
+Actualizado: 2026-12-10 (D-11b, D-12 y D-17 resueltas). El 2026-12-09 aprobaste la arquitectura v2 (fase 3.0) con los valores por defecto de D-01 a D-18.
 Quedan abiertas solo las que dependen de un momento posterior.
 
 ## Abiertas
 | # | Decisión | Cuándo | Propuesta |
 |---|---|---|---|
-| D-11b | ¿Registrar guía de remisión, número de viaje, capacidad, peso u horas de cosecha (hoy están en el Excel)? | Antes del piloto (3.12); se agregan con una migración nueva | No en esta versión, salvo que lo pidas |
-| D-12 | Hosting de producción | Antes del piloto | Esta PC, un VPS o un servidor de la empresa; la arquitectura no cambia |
-| D-17 | Repositorio remoto (D9) | Cuando lo autorices | GitHub o GitLab privado |
 | D-19 | ¿n8n pasa a un usuario de BD propio (`n8n_app`), sin acceso al negocio? | Cuando lo autorices; requiere reiniciar n8n y una contraseña nueva en `.env` | Sí, antes del piloto ([propuesta probada](sql/usuario_n8n.propuesta.sql)) |
+
+## Resueltas el 2026-12-10
+| # | Decisión | Resolución |
+|---|---|---|
+| D-11b | Campos extra del Excel (guía de remisión, número de viaje, capacidad, peso, horas de cosecha) | **No**: se registra solo lo de la plantilla del mensaje de salida, que ya está modelado |
+| D-12 | Hosting de producción | **Esta PC** por ahora (también para el piloto). Alternativa futura: el VPS propio (Ferozo, DonWeb); la arquitectura no cambia |
+| D-17 | Repositorio remoto | **GitHub privado** en la cuenta del usuario (`antoinedelacroix`); se sube todo el historial, sin `.env` ni secretos |
 
 ## Aprobadas el 2026-12-09 (fase 3.0)
 | # | Decisión | Resolución |
