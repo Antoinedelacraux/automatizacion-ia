@@ -49,7 +49,7 @@ las encola y las envía el despachador.
 
 ## C4. PedidoIA y respuesta cruda
 ```json
-{ "llamada_id": 77, "modo": "mock", "modelo": "claude-haiku-5-5", "prompt_version": "camiones/interpretar/v1",
+{ "llamada_id": 77, "modo": "mock", "modelo": "claude-haiku-5-5", "prompt_version": "camiones/interpretar/v2",
   "schema_version": "v2", "max_tokens": 1000,
   "system": "…prompt estable…", "schema": { "…": "ia_interpretacion v2" },
   "user": "<ahora>2026-11-28 09:30</ahora><mensaje>Cambia la placa …</mensaje>",

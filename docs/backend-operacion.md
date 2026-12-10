@@ -1,4 +1,4 @@
-# Operación del backend y el panel (fases 3.2 a 3.5)
+# Operación del backend y el panel (fases 3.2 a 3.6)
 
 Contenedor `app`: Laravel 13 + Filament 5 sobre PHP 8.3/Apache ([ADR-013](adr/013-entorno-del-backend.md)).
 Panel en `http://127.0.0.1:8090/`; la API interna (`/interno`, puerto 8080) solo es accesible desde la red de Docker.
@@ -17,6 +17,11 @@ docker compose --env-file .env -f infra/docker/docker-compose.yml exec app php a
 
 La migración SQL `004_panel_referencias.sql` (permiso `REFERENCES` sobre `iam.personas`) debe estar aplicada antes de
 `php artisan migrate`; en la BD del proyecto ya lo está (2026-12-09).
+
+La fase 3.6 agrega `006_plantillas_operaciones.sql` (plantillas por defecto de confirmación, corrección y cancelación;
+idempotente, solo inserta lo que falta). En la BD del proyecto **aún no está aplicada**: sin ella, una corrección por
+WhatsApp falla al generar el mensaje. Se aplica con respaldo previo y tu autorización (ver
+[base-datos-operacion.md](base-datos-operacion.md)).
 
 El contenedor monta el código en solo lectura; Apache escribe únicamente en `storage/` y `bootstrap/cache/`.
 `scripts/app.sh` crea el volumen `automation-platform_app_vendor` antes que Compose, así que Compose avisará de que
@@ -51,7 +56,10 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | `Viajes\ServicioRegistro` | RN-2 en una transacción: permiso, duplicado por contenido, vehículo y conductor, cierre del viaje abierto, código, seguimiento, historial, confirmación y difusión | CA-S01, S05, S09, S10 |
 | `Notificaciones\ServicioNotificaciones` | Encolado al actor y difusión a suscriptores con permiso sobre el fundo, plantilla por rol, horario y `dedupe_key` | CA-S04, S09 |
 | `IA\ServicioIA` / `RespuestasSimuladas` | PedidoIA (C4) con topes y presupuesto; en `mock`, respuesta de `prompts/<flujo>/mock/`; un resultado por pedido y un reintento | CA-S08 |
-| `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro | CA-S01–S11 |
+| `Entrada\ServicioEntrada` | Orquesta la entrada: idempotencia, remitente, duplicados, conversación, parser → IA → registro u operación | CA-S01–S11, CA-N17, N19 |
+| `Operaciones\ServicioOperaciones` | Ejecutor de correcciones y cancelaciones (RN-3): permiso por fundo, estado y ventana; plan concreto; confirmación; aplicación idempotente, todo o nada, conflicto por versión; historial por campo; notificaciones; rechazos auditados ([ADR-017](adr/017-ejecutor-de-operaciones.md)) | CA-N02–N16, N19 |
+| `Operaciones\ResolutorViaje` | Referencia al viaje: código → placa → «ese viaje» (30 min) → único abierto | CA-N04, N05 |
+| `Entrada\FlujoOperaciones` / `Interpretacion\ParserOperaciones` | Conversaciones `elegir_viaje`, `faltan_datos` y `confirmar_operaciones` sin IA; `CORREGIR …` / `CANCELAR …` | CA-N03, N09, N17 |
 | `Personas\ServicioPersonas` | Alta y edición de personas con números, roles, permisos especiales y suscripciones en una transacción; RN-10 (sin autoasignación, solo se concede lo que se tiene, siempre un administrador activo); al desactivar cancela envíos pendientes y conversaciones; actividad | CA-P03–P06, P09, P11 |
 | `Permisos\ServicioMatriz` | Matriz rol × permiso (requiere `panel.permisos` y `panel.roles.admin`; ADMIN inmutable) y permisos efectivos | CA-P07 |
 | `Catalogos\ServicioCatalogos` | Fundos, destinos, rutas, variedades, vehículos y conductores: normalización, unicidad de código y alias, auditoría; sin borrado | CA-P02 |
@@ -64,6 +72,7 @@ Ninguno toca la BD del proyecto ni los contenedores en marcha.
 | Fundos, destinos, rutas, variedades, vehículos, conductores | `/fundos`, `/destinos`, `/rutas`, `/variedades`, `/vehiculos`, `/conductores` | `panel.catalogos` |
 | Parámetros | `/parametros` | `panel.parametros` |
 | Plantillas | `/plantillas` | cualquiera de `panel.plantillas.editar`, `.publicar`, `.prueba` (cada acción exige el suyo) |
+| Viajes (fase 3.6) | `/viajes`, `/viajes/{id}/corregir` | lista: `viaje.ver`, `viaje.corregir` o `viaje.cancelar` sobre el fundo; corregir datos y lotes: `viaje.corregir`; cancelar: `viaje.cancelar` |
 
 El inicio de sesión bloquea una cuenta 15 minutos tras 5 intentos fallidos con su correo (además del límite por IP).
 Ninguna pantalla borra: se desactiva ([ADR-015](adr/015-panel-de-administracion.md)).

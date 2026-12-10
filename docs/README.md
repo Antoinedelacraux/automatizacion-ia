@@ -42,3 +42,4 @@
 | 014 | [Entrada de mensajes, IA simulada y webhook](adr/014-entrada-y-ia-simulada.md) | Aceptada |
 | 015 | [Panel de administración sobre los servicios del dominio](adr/015-panel-de-administracion.md) | Aceptada |
 | 016 | [Editor de plantillas en el panel](adr/016-editor-de-plantillas.md) | Aceptada |
+| 017 | [Ejecutor de operaciones, conversaciones y correcciones desde el panel](adr/017-ejecutor-de-operaciones.md) | Aceptada |

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ServicioIA
 {
-    public const PROMPT = 'camiones/interpretar/v1';
+    public const PROMPT = 'camiones/interpretar/v2';
     public const SCHEMA = 'v2';
 
     public function __construct(

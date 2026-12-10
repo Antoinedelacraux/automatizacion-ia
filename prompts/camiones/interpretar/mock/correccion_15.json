@@ -1,0 +1,1 @@
+{"intencion":"correccion_viaje","referencia_viaje":{"tipo":"contexto","valor":null},"salida":null,"operaciones":[{"op":"agregar_lote","campo":null,"lote":null,"valor_anterior":null,"valor_nuevo":null,"delta":null,"lote_nuevo":{"lote":"H9","variedad":null,"jabas":50,"parihuelas":1},"motivo":null}],"faltantes":["operaciones.0.lote_nuevo.variedad"],"ambiguedades":[]}

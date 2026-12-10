@@ -1,0 +1,1 @@
+{"intencion":"correccion_viaje","referencia_viaje":{"tipo":"contexto","valor":null},"salida":null,"operaciones":[{"op":"eliminar_lote","campo":null,"lote":"H8","valor_anterior":null,"valor_nuevo":null,"delta":null,"lote_nuevo":null,"motivo":null}],"faltantes":[],"ambiguedades":[]}

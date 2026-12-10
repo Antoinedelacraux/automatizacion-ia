@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\DB;
 /** Datos de un viaje con los nombres del catálogo de variables (notif.variables) para las plantillas. */
 final class DatosViaje
 {
-    private const ESTADOS = [
+    public const ESTADOS = [
         'EN_TRANSITO' => 'En tránsito', 'LLEGADA_PENDIENTE' => 'Llegada pendiente',
         'LLEGADA_CONFIRMADA' => 'Llegada confirmada', 'CERRADO_AUTOMATICAMENTE' => 'Cerrado automáticamente',
         'CANCELADO' => 'Cancelado',

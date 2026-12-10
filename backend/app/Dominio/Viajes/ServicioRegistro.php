@@ -86,11 +86,7 @@ class ServicioRegistro
             return $this->rechazo('ESTADO_NO_PERMITE', "La placa {$r['placa_display']} tiene un viaje abierto con una salida igual o posterior; revisa la fecha y la hora o pide la corrección a un administrador.");
         }
 
-        $ruta = DB::table('transporte.rutas')->where('fundo_id', $r['fundo_id'])->where('destino_id', $r['destino_id'])
-            ->where('activo', true)->first();
-        $estimado = $ruta->tiempo_estimado_min
-            ?? (int) $this->parametros->valor('seguimiento.tiempo_estimado_min', $r['fundo_id'], $r['destino_id']);
-        $tolerancia = (int) $this->parametros->valor('seguimiento.tolerancia_min', $r['fundo_id'], $r['destino_id'], $ruta?->id);
+        $seguimiento = $this->seguimiento((int) $r['fundo_id'], (int) $r['destino_id'], $salida);
 
         $codigo = $this->codigo($r['fundo_id'], $salida);
         $numeroDia = 1 + DB::table('transporte.viajes')->where('vehiculo_id', $vehiculoId)
@@ -98,14 +94,14 @@ class ServicioRegistro
 
         $viajeId = (string) DB::table('transporte.viajes')->insertGetId([
             'codigo' => $codigo,
-            'fundo_id' => $r['fundo_id'], 'destino_id' => $r['destino_id'], 'ruta_id' => $ruta?->id,
+            'fundo_id' => $r['fundo_id'], 'destino_id' => $r['destino_id'], 'ruta_id' => $seguimiento['ruta_id'],
             'vehiculo_id' => $vehiculoId, 'conductor_id' => $conductorId,
             'placa_informada' => $r['placa'], 'conductor_informado' => $r['conductor'],
             'licencia_informada' => $r['licencia'], 'marca_informada' => $r['marca'],
             'fecha_salida' => $r['fecha_salida'], 'numero_viaje_dia' => $numeroDia,
             'estado' => 'EN_TRANSITO',
             'ganchos' => $r['ganchos'], 'cobertores' => $r['cobertores'],
-            'proximo_seguimiento_en' => $salida->addMinutes($estimado + $tolerancia)->toIso8601String(),   // RN-2.6
+            'proximo_seguimiento_en' => $seguimiento['proximo'],   // RN-2.6
             'canal_origen' => $origen['canal'], 'interpretado_por' => $r['interpretado_por'],
             'contenido_hash' => $hash, 'registrado_por' => $personaId, 'mensaje_origen_id' => $origen['mensaje_id'],
             'advertencias' => json_encode($advertencias, JSON_UNESCAPED_UNICODE),
@@ -149,6 +145,40 @@ class ServicioRegistro
             'viaje_cerrado' => $cerrado ?: null,
             'mensajes_encolados' => $encolados,
         ];
+    }
+
+    /**
+     * Ruta y primer control del seguimiento (RN-2.6): salida + tiempo estimado (ruta o parámetro) + tolerancia.
+     * También lo usan las correcciones que cambian la hora, el fundo o el destino.
+     *
+     * @return array{ruta_id: ?int, proximo: string}
+     */
+    public function seguimiento(int $fundoId, int $destinoId, CarbonImmutable $salida): array
+    {
+        $ruta = DB::table('transporte.rutas')->where('fundo_id', $fundoId)->where('destino_id', $destinoId)
+            ->where('activo', true)->first();
+        $estimado = $ruta->tiempo_estimado_min
+            ?? (int) $this->parametros->valor('seguimiento.tiempo_estimado_min', $fundoId, $destinoId);
+        $tolerancia = (int) $this->parametros->valor('seguimiento.tolerancia_min', $fundoId, $destinoId, $ruta?->id);
+
+        return ['ruta_id' => $ruta === null ? null : (int) $ruta->id,
+            'proximo' => $salida->addMinutes((int) $estimado + $tolerancia)->toIso8601String()];
+    }
+
+    /**
+     * Vehículo por placa normalizada; si no existe se crea (alerta al administrador).
+     *
+     * @return array{0:int, 1:bool} [id, creado]
+     */
+    public function vehiculoPorPlaca(string $placa, string $placaDisplay, ?string $marca = null): array
+    {
+        return $this->vehiculo(['placa' => $placa, 'placa_display' => $placaDisplay, 'marca' => $marca]);
+    }
+
+    /** @return array{0:int, 1:bool} [id, creado] */
+    public function conductorPorLicencia(string $nombre, string $licencia): array
+    {
+        return $this->conductor(['conductor' => $nombre, 'licencia' => $licencia]);
     }
 
     /** @return array{0:int, 1:bool} [id, creado] */

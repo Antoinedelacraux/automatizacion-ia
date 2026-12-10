@@ -146,7 +146,7 @@ final class NormalizadorSalida
     }
 
     /** Por código, nombre (opcional) o alias, sin distinguir mayúsculas ni tildes; solo activos (RN-1.6). */
-    private function buscar(string $tabla, string $texto, bool $porNombre = false): ?object
+    public function buscar(string $tabla, string $texto, bool $porNombre = false): ?object
     {
         $clave = Normalizador::clave($texto);
         $filas = DB::table($tabla)->where('activo', true)->get();

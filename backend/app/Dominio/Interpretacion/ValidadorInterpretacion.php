@@ -144,10 +144,30 @@ final class ValidadorInterpretacion
                     $anulados[] = "operaciones.{$n}.{$c}";
                 }
             }
+            if ($op['motivo'] !== null && ! $ev->texto($op['motivo'])) {   // M4 (QA 3.6)
+                $i['operaciones'][$n]['motivo'] = null;
+                $anulados[] = "operaciones.{$n}.motivo";
+            }
             if ($op['delta'] !== null && ! $ev->numero(abs($op['delta']))) {
                 $i['operaciones'][$n]['delta'] = null;
                 $anulados[] = "operaciones.{$n}.delta";
             }
+            if (is_array($op['lote_nuevo'])) {   // 3.6: el lote nuevo también necesita evidencia
+                foreach (self::CAMPOS_LOTE as $c) {
+                    $v = $op['lote_nuevo'][$c];
+                    if ($v !== null && ! (is_int($v) ? $ev->numero($v) : $ev->texto($v))) {
+                        $i['operaciones'][$n]['lote_nuevo'][$c] = null;
+                        $anulados[] = "operaciones.{$n}.lote_nuevo.{$c}";
+                    }
+                }
+            }
+        }
+
+        // 3.6: la placa o el código con que se identifica el viaje debe estar en el texto; si no, se usa el contexto
+        $ref = $i['referencia_viaje'];
+        if (is_array($ref) && $ref['valor'] !== null && ! $ev->placa($ref['valor']) && ! $ev->texto($ref['valor'])) {
+            $i['referencia_viaje']['valor'] = null;
+            $anulados[] = 'referencia_viaje.valor';
         }
 
         $i['faltantes'] = array_values(array_unique(array_merge($i['faltantes'], $anulados)));

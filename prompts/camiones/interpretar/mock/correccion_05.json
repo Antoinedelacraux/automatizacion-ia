@@ -1,0 +1,1 @@
+{"intencion":"correccion_viaje","referencia_viaje":{"tipo":"contexto","valor":null},"salida":null,"operaciones":[{"op":"fijar_campo_lote","campo":"jabas","lote":"H5","valor_anterior":"400","valor_nuevo":"300","delta":null,"lote_nuevo":null,"motivo":null}],"faltantes":[],"ambiguedades":[]}

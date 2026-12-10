@@ -1,0 +1,1 @@
+{"intencion":"cancelar_viaje","referencia_viaje":{"tipo":"placa","valor":"B67-908"},"salida":null,"operaciones":[{"op":"cancelar_viaje","campo":null,"lote":null,"valor_anterior":null,"valor_nuevo":null,"delta":null,"lote_nuevo":null,"motivo":"se malogró el camión"}],"faltantes":[],"ambiguedades":[]}
