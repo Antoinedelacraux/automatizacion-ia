@@ -35,8 +35,7 @@ de 62 días), **aplicada** el 2026-12-10 con el respaldo `antes-010-20261210-130
 La confirmación de registros de la IA (ADR-022) agrega `011_confirmar_registro.sql` (tipo de conversación
 `confirmar_registro`), **aplicada** el 2026-12-10 con el respaldo `antes-011-20261210-133614.dump`.
 La retención de las fotos (ADR-023) agrega `012_retencion_fotos.sql` (columna `transporte.evidencias.archivo_purgado_en`
-e índice), **pendiente de aplicar** con tu autorización: respaldo y
-`RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/012_retencion_fotos.sql`.
+e índice), **aplicada** el 2026-12-10 con el respaldo `antes-012-20261210-142553.dump`.
 
 La fase 3.8 agrega `008_monitor_reportes.sql`: índices del monitor, la vista `reporting.consolidado_diario` (también
 para `bi_reader`) y la plantilla del consolidado diario. Solo aditiva; aplicada en la BD del proyecto el 2026-12-10

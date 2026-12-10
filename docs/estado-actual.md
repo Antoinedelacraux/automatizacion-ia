@@ -7,7 +7,7 @@ Actualizado: **2026-12-10**. Mantener este archivo al cerrar cada fase o sesión
 Después de la 3.10: tareas de mantenimiento y de presupuesto de la IA (ADR-021) implementadas el 2026-12-10; la
 migración 010 se aplicó el mismo día con respaldo. Luego, confirmación de los registros de salida interpretados por la
 IA (ADR-022), con la migración 011 aplicada el mismo día con respaldo. Después, retención de las fotos de llegada
-(ADR-023); la migración 012 queda pendiente de aplicar con tu autorización.
+(ADR-023), con la migración 012 aplicada el mismo día con respaldo.
 La 3.8 (monitor y reportes) quedó en el commit 30281dc (migración 008 aplicada), la 3.7 (llegadas y seguimiento) en el commit
 c581ed9, la 3.6 (operaciones) en 57bd64e, la 3.5
 (plantillas) en c299919 y la 3.4 (administración) en 16b23c3. La 3.3 (registro de salida simulado) está
@@ -152,8 +152,8 @@ Revisión `qa-seguridad`: sin altos, 4 medios y 8 bajos.
 Retención de las fotos ([ADR-023](adr/023-retencion-fotos.md)): la parte diaria del mantenimiento borra del volumen
 `media` las fotos con más de `retencion.fotos_meses` (12) y marca la evidencia (`archivo_purgado_en`); la fila se
 conserva como traza y el panel muestra «Eliminada (retención)». Solo borra dentro del volumen; si `MEDIA_ROOT` no
-existe no marca nada; un archivo que no se pudo borrar se reintenta al día siguiente. Migración 012 lista, sin
-aplicar. Probado: 198 pruebas del backend (1586 aserciones) y migraciones 001–012 dos veces.
+existe no marca nada; un archivo que no se pudo borrar se reintenta al día siguiente. Migración 012 aplicada el
+2026-12-10 (respaldo `antes-012-20261210-142553.dump`). Probado: 198 pruebas del backend (1586 aserciones) y migraciones 001–012 dos veces.
 Revisión `qa-seguridad`: 1 alto, 3 medios y 7 bajos.
 - Alto corregido: con `MEDIA_ROOT` equivocado o el volumen sin montar se podían marcar como purgadas fotos que
   seguían en disco. Ahora se exige `evidencias/` y que la carpeta del mes exista y sea legible.
@@ -180,19 +180,18 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 [README.md](README.md).
 
 ## Próximo paso
-1. Aplicar la migración 012 (retención de las fotos), con respaldo y tu autorización.
-2. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
+1. Tú: puesta en marcha del panel (secretos en `.env`, activar usuarios de la BD, crear tu usuario) según
    [backend-operacion.md](backend-operacion.md) §1.
-3. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
+2. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
    de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution`, `Evolution API` y `Evolution BD`
    ([workflows-n8n.md](workflows-n8n.md), [evolution-operacion.md](evolution-operacion.md) §1.6).
-4. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
+3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
    ([evolution-operacion.md](evolution-operacion.md)). Agrega a `.env.example` `EVOLUTION_DB_PASSWORD` y
    `WA_WEBHOOK_TOKEN` (sin valores).
-5. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
+4. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
    (CA-P10: las pruebas automáticas solo comprueban el viewport; la revisión visual queda pendiente).
-6. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
-7. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
+5. Activar el consolidado diario (`automatizacion.consolidado.activa` en Parámetros) cuando quieras recibirlo.
+6. Siguiente fase: 3.9 (IA real acotada, con costo), con tu autorización. El envío real de WhatsApp (`allowlist`)
    necesita además tu autorización escrita.
 Decisiones abiertas: D-11b, D-12, D-17 y D-19 ([decisiones-pendientes.md](decisiones-pendientes.md)).
 
