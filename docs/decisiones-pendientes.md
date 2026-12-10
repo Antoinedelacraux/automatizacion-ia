@@ -13,7 +13,7 @@ Quedan abiertas solo las que dependen de un momento posterior.
 |---|---|---|
 | D-11b | Campos extra del Excel (guía de remisión, número de viaje, capacidad, peso, horas de cosecha) | **No**: se registra solo lo de la plantilla del mensaje de salida, que ya está modelado |
 | D-12 | Hosting de producción | **Esta PC** por ahora (también para el piloto). Alternativa futura: el VPS propio (Ferozo, DonWeb); la arquitectura no cambia |
-| D-17 | Repositorio remoto | **GitHub privado** en la cuenta del usuario (`antoinedelacroix`); se sube todo el historial, sin `.env` ni secretos |
+| D-17 | Repositorio remoto | **GitHub privado** en la cuenta del usuario: [Antoinedelacraux/automatizacion-ia](https://github.com/Antoinedelacraux/automatizacion-ia) (desde el 2026-12-10; autor de los commits con el correo personal); se sube todo el historial, sin `.env` ni secretos |
 
 ## Aprobadas el 2026-12-09 (fase 3.0)
 | # | Decisión | Resolución |
