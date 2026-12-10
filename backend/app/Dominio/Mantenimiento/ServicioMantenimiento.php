@@ -25,6 +25,9 @@ class ServicioMantenimiento
     /** Estados finales de la cola que se pueden purgar (los pendientes nunca se borran). */
     private const COLA_CERRADOS = ['enviado', 'simulado', 'fallido', 'cancelado'];
 
+    /** Fotos borradas como máximo por día: acota la corrida; lo que quede se borra al día siguiente. */
+    private const MAX_FOTOS = 2000;
+
     public function __construct(
         private readonly ServicioParametros $parametros,
         private readonly ServicioNotificaciones $notificaciones,
@@ -177,7 +180,112 @@ class ServicioMantenimiento
             'errores' => DB::table('core.error_log')->where('created_at', '<', $registros)->delete(),
             'ejecuciones' => DB::table('core.tareas_ejecuciones')
                 ->where('iniciada_en', '<', $registros)->delete(),
+            'fotos' => $this->purgarFotos(),
         ];
+    }
+
+    /**
+     * ADR-023: borra del volumen media las fotos con más de retencion.fotos_meses y marca la evidencia
+     * (archivo_purgado_en); la fila se conserva como traza. Nunca marca como purgada una foto que pueda seguir en disco
+     * (A1/M2, QA ADR-023): sin evidencias/ en MEDIA_ROOT (volumen sin montar o ruta equivocada) no se toca nada, y una
+     * foto ausente solo se marca si su carpeta AAAA/MM existe y se puede leer. Las tardías o sin asignar purgadas salen
+     * de la bandeja (pasan a descartada): ya nadie puede revisarlas.
+     */
+    private function purgarFotos(): int
+    {
+        $corte = $this->hace(meses: (int) $this->parametros->valor('retencion.fotos_meses'));
+        $filas = DB::table('transporte.evidencias')->whereNull('archivo_purgado_en')->where('recibida_en', '<', $corte)
+            ->orderBy('recibida_en')->limit(self::MAX_FOTOS)->get(['id', 'archivo_ruta']);
+        if ($filas->isEmpty()) {
+            return 0;
+        }
+        $raiz = (string) config('plataforma.media_root');
+        $base = $raiz === '' ? false : realpath($raiz);
+        if ($base === false || ! is_dir($base.DIRECTORY_SEPARATOR.'evidencias')) {
+            $this->errorFotos('La carpeta de fotos (MEDIA_ROOT/evidencias) no existe: no se purgó ninguna foto. Revisa el volumen media.',
+                $filas->count());
+
+            return 0;
+        }
+
+        $purgadas = 0;
+        $fallidas = [];
+        $carpetas = [];
+        foreach ($filas as $f) {
+            $estado = $this->borrarFoto($base, (string) $f->archivo_ruta);
+            if ($estado === null) {
+                $fallidas[] = $f->id;
+
+                continue;
+            }
+            $marcada = DB::table('transporte.evidencias')->where('id', $f->id)->whereNull('archivo_purgado_en')
+                ->update(['archivo_purgado_en' => DB::raw('now()')]);
+            DB::table('transporte.evidencias')->where('id', $f->id)->whereIn('estado', ['sin_asignar', 'tardia'])
+                ->update(['estado' => 'descartada', 'nota' => 'Foto eliminada por retención sin haberse asignado']);
+            $purgadas += $marcada;
+            $carpetas[$estado] = true;
+        }
+        // las carpetas vacías se quitan al final, después de marcar: otra evidencia del mismo mes cuyo archivo ya
+        // faltaba se puede comprobar, y si la corrida se corta antes, la carpeta sigue para el día siguiente
+        foreach (array_keys($carpetas) as $c) {
+            $this->quitarCarpetasVacias($c, $base);
+        }
+        if ($fallidas !== []) {
+            $this->errorFotos(count($fallidas).' foto(s) no se pudieron borrar o comprobar; se reintentará mañana.',
+                count($fallidas), array_slice($fallidas, 0, 50));
+        }
+
+        return $purgadas;
+    }
+
+    /**
+     * Borra una foto. Devuelve la carpeta que la contenía si ya no está en disco (borrada ahora o ausente con su carpeta
+     * accesible), o null si no se pudo borrar o comprobar (queda para el día siguiente).
+     */
+    private function borrarFoto(string $base, string $relativa): ?string
+    {
+        // solo rutas como las que escribe ServicioLlegadas: evidencias/AAAA/MM/<archivo>, sin «..» ni enlaces
+        if (preg_match('#^evidencias/\d{4}/\d{2}/[A-Za-z0-9_.-]+$#', $relativa) !== 1 || str_contains($relativa, '..')) {
+            return null;
+        }
+        $ruta = $base.DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relativa);
+        $carpeta = dirname($ruta);
+        if (! is_dir($carpeta) || is_link($carpeta) || ! is_readable($carpeta) || realpath($carpeta) !== $carpeta) {
+            return null;   // carpeta ausente, inaccesible o que sale del volumen: no se puede afirmar que no esté
+        }
+        if (is_link($ruta)) {
+            return null;
+        }
+        if (! file_exists($ruta)) {
+            return $carpeta;   // ya no estaba
+        }
+
+        return is_file($ruta) && @unlink($ruta) ? $carpeta : null;
+    }
+
+    private function avisarFotos(string $detalle): void
+    {
+        $this->notificaciones->difundir('sistema.alerta', null,
+            'mantenimiento:fotos:'.CarbonImmutable::now('America/Lima')->toDateString(),
+            ['titulo' => 'Retención de fotos incompleta', 'detalle' => $detalle]);
+    }
+
+    /** Quita las carpetas AAAA/MM que quedaron vacías, sin salir nunca del volumen. */
+    private function quitarCarpetasVacias(string $carpeta, string $base): void
+    {
+        for ($i = 0; $i < 2 && str_starts_with($carpeta, $base.DIRECTORY_SEPARATOR); $i++) {
+            if (! @rmdir($carpeta)) {   // falla si no está vacía: se deja
+                return;
+            }
+            $carpeta = dirname($carpeta);
+        }
+    }
+
+    private function errorFotos(string $texto, int $cantidad, array $ids = []): void
+    {
+        DB::table('core.error_log')->insert(['origen' => 'backend', 'detalle_origen' => 'mantenimiento.fotos', 'error' => $texto,
+            'detalle' => json_encode(['cantidad' => $cantidad, 'evidencias' => $ids])]);
+        $this->avisarFotos($texto);   // B7: que no se incumpla la retención sin que nadie lo note
     }
 
     /** Instante ISO 8601 del reloj de la aplicación (el mismo que usan las demás reglas), menos lo indicado. */

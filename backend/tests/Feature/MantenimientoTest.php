@@ -227,6 +227,75 @@ class MantenimientoTest extends TestCase
         $this->assertArrayNotHasKey('fecha_purga', $r['resumen']);
     }
 
+    private function evidencia(string $recibida, string $ruta): string
+    {
+        $m = $this->entrante('procesado', $recibida, ['tipo' => 'imagen']);
+
+        return (string) DB::table('transporte.evidencias')->insertGetId(['persona_id' => $this->registrador, 'inbound_message_id' => $m,
+            'archivo_ruta' => $ruta, 'mime' => 'image/png', 'bytes' => 10, 'sha256' => bin2hex(random_bytes(32)),
+            'recibida_en' => CarbonImmutable::parse($recibida, 'America/Lima')->toIso8601String(), 'estado' => 'sin_asignar']);
+    }
+
+    private function borrarArbol(string $dir): void
+    {
+        if (! is_dir($dir)) {
+            return;
+        }
+        $it = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($dir, \FilesystemIterator::SKIP_DOTS),
+            \RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $f) {
+            $f->isDir() ? rmdir($f->getPathname()) : unlink($f->getPathname());
+        }
+        rmdir($dir);
+    }
+
+    public function test_purga_de_fotos_por_retencion_conserva_la_evidencia(): void
+    {
+        $raiz = sys_get_temp_dir().'/ap-ret-'.bin2hex(random_bytes(4));   // carpeta propia: media/ y un archivo «fuera»
+        $media = "{$raiz}/media";
+        config(['plataforma.media_root' => $media]);
+        try {
+            $guardar = function (string $ruta) use ($media): string {
+                @mkdir(dirname("{$media}/{$ruta}"), 0750, true);
+                file_put_contents("{$media}/{$ruta}", 'png');
+
+                return $ruta;
+            };
+            $vieja = $this->evidencia('2025-10-01 10:00', $guardar('evidencias/2025/10/a.png'));       // > 12 meses
+            @mkdir("{$media}/evidencias/2025/09", 0750, true);
+            $sinArchivo = $this->evidencia('2025-09-01 10:00', 'evidencias/2025/09/ya-no-esta.png');    // carpeta sí
+            $sinCarpeta = $this->evidencia('2025-08-15 10:00', 'evidencias/2025/08/sin-carpeta.png');   // no comprobable
+            $nueva = $this->evidencia('2026-11-01 10:00', $guardar('evidencias/2026/11/b.png'));
+            $fuera = $this->evidencia('2025-08-01 10:00', '../fuera.png');                             // ruta inválida
+            file_put_contents("{$raiz}/fuera.png", 'x');
+
+            $r = app(ServicioMantenimiento::class)->ejecutar();
+            $this->assertSame(2, $r['resumen']['fotos']);
+            $this->assertFileDoesNotExist("{$media}/evidencias/2025/10/a.png");
+            $this->assertDirectoryDoesNotExist("{$media}/evidencias/2025", 'carpetas vacías fuera');
+            $this->assertDirectoryExists("{$media}/evidencias", 'evidencias/ nunca se quita');
+            $this->assertFileExists("{$media}/evidencias/2026/11/b.png");
+            $this->assertFileExists("{$raiz}/fuera.png", 'nunca se borra fuera del volumen');
+            $purgada = fn (string $id) => DB::table('transporte.evidencias')->where('id', $id)->value('archivo_purgado_en');
+            $this->assertNotNull($purgada($vieja));
+            $this->assertNotNull($purgada($sinArchivo), 'ausente con su carpeta: se marca');
+            $this->assertNull($purgada($sinCarpeta), 'sin carpeta no se puede afirmar que no esté');
+            $this->assertNull($purgada($nueva));
+            $this->assertNull($purgada($fuera));
+            $this->assertSame('descartada', DB::table('transporte.evidencias')->where('id', $vieja)->value('estado'), 'sale de la bandeja');
+            $this->assertTrue(DB::table('core.error_log')->where('detalle_origen', 'mantenimiento.fotos')->exists());
+            $this->assertContains('mantenimiento:fotos:2026-11-28', $this->alertas());
+
+            // volumen sin montar o MEDIA_ROOT equivocado (existe, pero sin evidencias/): no se marca nada (A1)
+            config(['plataforma.media_root' => $raiz]);
+            DB::table('core.tareas_ejecuciones')->where('tarea', 'mantenimiento')->delete();
+            $this->assertSame(0, app(ServicioMantenimiento::class)->ejecutar()['resumen']['fotos']);
+            $this->assertNull($purgada($sinCarpeta));
+        } finally {
+            $this->borrarArbol($raiz);
+        }
+    }
+
     public function test_mantenimiento_apagado_y_endpoints(): void
     {
         $h = ['Authorization' => "Bearer {$this->token}"];

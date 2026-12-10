@@ -76,8 +76,8 @@ Hacía falta:
   último nodo, una vez al día; las tareas anteriores ya terminaron.
 - Un mensaje marcado como atascado no se reprocesa solo. Queda en «error» para revisarlo, y la alerta avisa.
 - Quedan fuera:
-  - La retención de las fotos (`retencion.fotos_meses`) y el respaldo del volumen `media`. Borrar archivos del
-    volumen merece su propia revisión.
+  - La retención de las fotos (`retencion.fotos_meses`): resuelta después en ADR-023. El respaldo del volumen
+    `media` sigue pendiente.
   - Los contactos y chats que Evolution guarde, que son mínimos por configuración (ADR-020).
 - Aceptado en la revisión QA:
   - La purga de Evolution recorre la tabla entera, porque `messageTimestamp` no tiene índice y no se toca el esquema

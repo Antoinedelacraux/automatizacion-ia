@@ -155,7 +155,7 @@ Si la automatización está desactivada: `{ "estado": "omitida" }`.
 
 `POST /interno/tareas/mantenimiento` (ADR-021) `{ "ejecutada_en": "…" }` → `{ "estado": "ok", "resumen": {
 "conversaciones_vencidas": 1, "atascados": 0 } }`; en la primera corrida del día desde `mantenimiento.hora` el resumen
-suma `fecha_purga`, `payload_crudo`, `cola`, `ia_llamadas`, `errores`, `ejecuciones` (filas purgadas) y la respuesta
+suma `fecha_purga`, `payload_crudo`, `cola`, `ia_llamadas`, `errores`, `ejecuciones`, `fotos` (filas purgadas; `fotos`: ADR-023) y la respuesta
 agrega `"evolution": { "corte": "2026-11-21T08:00:00Z", "corte_epoch": 1795248000 }` para que n8n purgue la BD de
 Evolution. `{ "estado": "omitida", "motivo": "automatizacion_desactivada" | "otra_ejecucion_en_curso" }`.
 

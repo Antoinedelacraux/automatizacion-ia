@@ -36,8 +36,11 @@ class EvidenciasRelationManager extends RelationManager
                 TextColumn::make('estado')->label('Estado')->badge()->color('gray'),
                 TextColumn::make('persona.nombre')->label('Enviada por'),
                 TextColumn::make('nota')->label('Nota')->placeholder('—')->wrap(),
-                TextColumn::make('ver')->label('Foto')->state('Ver foto')->color('primary')
-                    ->url(fn ($record) => route('evidencia.ver', ['evidencia' => $record->id]), shouldOpenInNewTab: true),
+                TextColumn::make('ver')->label('Foto')
+                    ->state(fn ($record) => $record->archivo_purgado_en === null ? 'Ver foto' : 'Eliminada (retención)')
+                    ->color(fn ($record) => $record->archivo_purgado_en === null ? 'primary' : 'gray')
+                    ->url(fn ($record) => $record->archivo_purgado_en === null
+                        ? route('evidencia.ver', ['evidencia' => $record->id]) : null, shouldOpenInNewTab: true),
             ])
             ->defaultSort('recibida_en')
             ->headerActions([])->recordActions([])->toolbarActions([]);

@@ -30,6 +30,8 @@ class VerEvidenciaController
         $contexto = is_string($viaje) && preg_match('/^[0-9a-f-]{36}$/i', $viaje) === 1
             ? DB::table('transporte.viajes')->where('id', $viaje)->first() : null;
         abort_unless($this->llegadas->puedeVer((int) $usuario->persona_id, $e, $contexto), 403);
+        // ADR-023: la foto se borró por retención; la evidencia (viaje, hora, hash) sigue en el panel
+        abort_if($e->archivo_purgado_en !== null, 410, 'La foto se eliminó por la política de retención.');
 
         $base = realpath((string) config('plataforma.media_root'));
         $ruta = $base === false ? false : realpath($base.'/'.$e->archivo_ruta);

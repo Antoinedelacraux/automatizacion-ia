@@ -484,6 +484,7 @@ class ServicioLlegadas
 
         return DB::table('transporte.evidencias as e')->join('core.inbound_messages as m', 'm.id', '=', 'e.inbound_message_id')
             ->where('e.persona_id', $personaConductor)->whereIn('e.estado', ['tardia', 'sin_asignar'])
+            ->whereNull('e.archivo_purgado_en')   // M3 (QA ADR-023): sin foto no hay evidencia que mirar
             ->where('m.enviado_en', '>', $viaje->fecha_salida)->where('m.enviado_en', '<=', $limite)
             ->when($siguiente !== null, fn ($q) => $q->where('m.enviado_en', '<', $siguiente))->orderBy('m.enviado_en')
             ->get(['e.id', 'e.estado', 'e.recibida_en', 'm.enviado_en', 'e.archivo_ruta', 'e.mime'])->all();

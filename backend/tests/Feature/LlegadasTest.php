@@ -210,6 +210,11 @@ class LlegadasTest extends TestCase
         $this->actingAs($this->usuario($this->jefe))->get("/evidencias/{$id}")->assertOk()
             ->assertHeader('Content-Type', 'image/png');
         $this->assertSame(1, DB::table('core.audit_log')->where('accion', 'evidencia.ver')->where('entidad_id', $id)->count());
+
+        // ADR-023: purgada por retención → 410 (la evidencia sigue; la foto no), sin registrar una consulta
+        DB::table('transporte.evidencias')->where('id', $id)->update(['archivo_purgado_en' => now()]);
+        $this->get("/evidencias/{$id}")->assertStatus(410);
+        $this->assertSame(1, DB::table('core.audit_log')->where('accion', 'evidencia.ver')->where('entidad_id', $id)->count());
     }
 
     public function test_ca_l09_regularizacion_desde_el_panel_con_evidencia_tardia(): void
@@ -219,6 +224,12 @@ class LlegadasTest extends TestCase
             'cierre_motivo' => 'tiempo_maximo', 'cerrado_en' => '2026-11-28 20:59:00-05', 'proximo_seguimiento_en' => null]);
         $evidencia = $this->foto('2026-11-29 08:00')->assertJson(['estado' => 'tardia'])['evidencia_id'];
         $this->suscribir($this->admin, ['viaje.llegada']);
+
+        // M3 (QA ADR-023): una foto ya purgada por retención no se ofrece para regularizar
+        $llegadas = app(\App\Dominio\Llegadas\ServicioLlegadas::class);
+        DB::table('transporte.evidencias')->where('id', $evidencia)->update(['archivo_purgado_en' => now()]);
+        $this->assertSame([], $llegadas->evidenciasParaRegularizar(DB::table('transporte.viajes')->where('id', $v->id)->first()));
+        DB::table('transporte.evidencias')->where('id', $evidencia)->update(['archivo_purgado_en' => null]);
 
         $this->serverVariables = [];
         $this->actingAs($this->usuario($this->jefe));
