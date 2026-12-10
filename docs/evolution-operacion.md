@@ -11,8 +11,8 @@ proyecto**. Los pasos que leen `.env` los ejecuta el usuario (Claude no lee `.en
    Opcional: `EVOLUTION_INSTANCE=bot-camiones` (minúsculas, números y guion).
 3. **BD de Evolution** (rol y base `evolution` en el PostgreSQL del proyecto; no toca la BD del dominio):
    `sh scripts/evolution-preparar-bd.sh`
-4. **Migración 009** (parámetros de la recuperación), con respaldo previo (base-datos-operacion §2–3):
-   `RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/009_recuperacion_whatsapp.sql`
+4. **Migración 009** (parámetros de la recuperación): aplicada el 2026-12-10. En una BD nueva se aplica sola; en otra
+   existente: respaldo y `RESPALDO_OK=1 sh scripts/db-aplicar-migracion.sh db/migrations/009_recuperacion_whatsapp.sql`
 5. **Iniciar Evolution** (descarga la imagen fijada la primera vez, ~380 MB):
    `docker compose -f infra/docker/docker-compose.yml --env-file .env --profile whatsapp up -d --no-deps evolution`
    Comprobar: `curl -s http://127.0.0.1:8081/` → `"version":"2.3.8"`.

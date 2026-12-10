@@ -94,8 +94,8 @@ instancia, solo `messages.upsert`, con el token en el header `X-Webhook-Token`; 
 ignorados; llamadas rechazadas sin aviso (el aviso sería un WhatsApp real). Recuperación de mensajes perdidos
 (CA-W05): `ap__wa_recuperar` cada 10 min pide la ventana al backend, busca en Evolution, pregunta qué falta
 (contrato C11) y reinyecta solo eso en la entrada; corridas visibles en Sistema; un texto recuperado tarde, cuando la
-persona ya escribió después, queda para revisión. Migración 009 (parámetros de la recuperación) **pendiente de
-aplicar**. Probado: 183 pruebas del backend (1457 aserciones), 13 de workflows, migraciones 001–009 dos veces y
+persona ya escribió después, queda para revisión. Migración 009 (parámetros de la recuperación) aplicada el
+2026-12-10 con respaldo. Probado: 183 pruebas del backend (1457 aserciones), 13 de workflows, migraciones 001–009 dos veces y
 Evolution v2.3.8 real en contenedores desechables (arranque, guardas, 401 sin clave, scripts, webhook con header,
 `fetchInstances`, `findMessages` con ventana; 37 tablas solo en su BD). El envío real sigue en `dry_run`.
 Revisión `qa-seguridad`: 1 alto, 5 medios, 9 bajos. Corregidos el alto (el rechazo de llamadas enviaba un WhatsApp
@@ -107,7 +107,7 @@ claves nuevas (Claude no puede leerlo ni editarlo).
 | Componente | Estado |
 |---|---|
 | Docker Engine en WSL2 (Ubuntu 24.04, D:) | En uso, WSL siempre activo |
-| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 008 aplicadas (009, de la 3.10, pendiente) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
+| PostgreSQL 16.16 | `127.0.0.1:5433`; migraciones 001 a 009 aplicadas (009 el 2026-12-10 con `antes-009-20261210-121959.dump`) (006 y 007 el 2026-12-10 con respaldo `antes-006-007-20261210-091853.dump`; 008 el mismo día con `antes-008-20261210-113712.dump`, ambos en `~/respaldos/automation-platform/` de WSL) (esquemas `core`, `iam`, `transporte`, `notif`, `ia`, `config`, `reporting`, `panel`, más `n8n`); catálogos y parámetros sembrados, sin viajes. Roles `app` y `bi_reader` creados sin inicio de sesión |
 | n8n 3.5.5 | `127.0.0.1:5678`; solo `ap__hola_mundo` (inactivo). Fuentes SDK de `ap__wa_entrada`, `ap__ia_interpretar`, `ap__cola_despachar` y `ap__error_handler` listas en `workflows/`, sin crear en n8n |
 | Backend y panel | Laravel 13 + Filament 5 (PHP 8.3) en `backend/`; imagen `automation-platform-app:dev` construida; 183 pruebas OK y prueba de humo de Apache 11/11. Contenedor `app` levantado el 2026-12-09 (necesario para montar `prompts/` y `schemas/`); la API interna responde 503 hasta que completes la puesta en marcha (usuarios de la BD) según [backend-operacion.md](backend-operacion.md) |
 | Evolution API | Preparada, sin instalar: servicio `evolution` (v2.3.8 fijada por digest, perfil `whatsapp`) en compose; probada en contenedores desechables (sin número vinculado). Instalación y vinculación según [evolution-operacion.md](evolution-operacion.md) |
@@ -125,8 +125,7 @@ contratos, notificaciones, panel, workflows, plan por fases, plan de pruebas y A
 2. Crear en n8n (inactivos) los 7 workflows de las fases 3.3, 3.7 y 3.10 (el MCP de n8n ya está conectado), después
    de que crees en n8n las credenciales `Backend interno`, `Webhook Evolution` y `Evolution API`
    ([workflows-n8n.md](workflows-n8n.md), [evolution-operacion.md](evolution-operacion.md) §1.6).
-3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, migración 009 (con respaldo, con tu autorización),
-   iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
+3. 3.10 — Tú, con mi apoyo: secretos nuevos, BD `evolution`, iniciar Evolution, crear la instancia y vincular el número de prueba; luego la verificación CA-W01–W05
    ([evolution-operacion.md](evolution-operacion.md)). Agrega a `.env.example` `EVOLUTION_DB_PASSWORD` y
    `WA_WEBHOOK_TOKEN` (sin valores).
 4. Revisar el panel en el navegador (127.0.0.1:8090) a 375, 768 y 1280 px cuando la puesta en marcha esté lista
